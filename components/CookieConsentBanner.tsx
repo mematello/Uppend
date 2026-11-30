@@ -22,31 +22,39 @@ export function CookieConsentBanner() {
   if (!showBanner) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 w-full z-50 bg-white dark:bg-zinc-900 border-t border-gray-200 dark:border-zinc-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 sm:px-6 sm:py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="max-w-7xl mx-auto w-full flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="text-xs sm:text-sm text-gray-700 dark:text-zinc-300 pr-4 sm:pr-0">
-          <p className="mb-1 font-semibold text-gray-900 dark:text-zinc-100">Essential Cookies Only</p>
-          <p className="hidden sm:block">
-            We only use essential cookies to keep you logged in and local storage to save your UI preferences. 
-            We do not use tracking or marketing cookies. Learn more in our{' '}
-            <Link href="/privacy" className="link-ink">
-              Privacy Policy
-            </Link>.
-          </p>
-          <p className="sm:hidden">
-            We use essential cookies for auth and preferences. No tracking. See our{' '}
-            <Link href="/privacy" className="link-ink">
-              Privacy Policy
-            </Link>.
-          </p>
+    <aside
+      aria-label="Cookie consent"
+      className="fixed inset-x-0 bottom-0 z-40 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-[560px]"
+    >
+      <div className="bg-card border-t border-hairline sm:border sm:rounded-ledger pb-[env(safe-area-inset-bottom)]">
+        <p className="px-5 py-3.5 border-b border-hairline font-label text-xs uppercase tracking-wider text-muted-ink">
+          Essential Cookies Only
+        </p>
+        <div className="px-5 py-4 flex flex-row items-center justify-between gap-4">
+          <div className="text-sm text-muted-ink min-w-0">
+            <p className="hidden sm:block">
+              We only use essential cookies to keep you logged in and local storage to save your UI preferences. 
+              We do not use tracking or marketing cookies. Learn more in our{' '}
+              <Link href="/privacy" className="link-ink">
+                Privacy Policy
+              </Link>.
+            </p>
+            <p className="sm:hidden">
+              We use essential cookies for auth and preferences. No tracking. See our{' '}
+              <Link href="/privacy" className="link-ink">
+                Privacy Policy
+              </Link>.
+            </p>
+          </div>
+          <button
+            onClick={handleDismiss}
+            type="button"
+            className="btn-primary rounded-ledger min-h-[44px] min-w-[44px] px-4 text-sm font-medium whitespace-nowrap shrink-0 focus-ink"
+          >
+            Understood
+          </button>
         </div>
-        <button
-          onClick={handleDismiss}
-          className="w-full sm:w-auto min-h-[44px] min-w-[44px] px-6 py-2 btn-primary rounded-lg text-sm font-medium whitespace-nowrap shrink-0"
-        >
-          Understood
-        </button>
       </div>
-    </div>
+    </aside>
   );
 }
