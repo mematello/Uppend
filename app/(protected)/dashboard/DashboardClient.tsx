@@ -38,6 +38,7 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState('');
   const [isHeatmapOpen, setIsHeatmapOpen] = useState(false);
 
   useEffect(() => {
@@ -91,6 +92,7 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
     if (appIndex === -1) return;
     const oldStatus = applications[appIndex].status;
 
+    setStatusError('');
     isUpdatingRef.current.add(id);
 
     // 1. Optimistic UI Update (immediate visual feedback)
@@ -106,7 +108,7 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
     } catch (err) {
       console.error(err);
       // 3. Rollback on failure!
-      alert("Failed to save status update. Reverting change.");
+      setStatusError("Failed to save status update. Reverting change.");
       setApplications(prev => prev.map(app => app.id === id ? { ...app, status: oldStatus } : app));
     } finally {
       isUpdatingRef.current.delete(id);
@@ -417,6 +419,10 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
           </div>
         </div>
       </div>
+
+      {statusError && (
+        <p role="status" className="text-sm text-red-700 dark:text-red-400 mb-3">{statusError}</p>
+      )}
 
       {/* Table Container */}
       <Panel className="overflow-hidden md:overflow-x-auto mb-8">
