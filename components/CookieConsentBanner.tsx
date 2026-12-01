@@ -24,7 +24,7 @@ export function CookieConsentBanner() {
   return (
     <aside
       aria-label="Cookie consent"
-      className="fixed inset-x-0 bottom-0 z-40 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-[560px]"
+      className="fixed inset-x-0 bottom-0 z-40 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-[560px]"
     >
       <div className="bg-card border-t border-hairline sm:border sm:rounded-ledger pb-[env(safe-area-inset-bottom)]">
         <p className="px-5 py-3.5 border-b border-hairline font-label text-xs uppercase tracking-wider text-muted-ink">
