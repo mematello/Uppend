@@ -63,7 +63,7 @@ export default function ResumePreviewModal({ resumeId, onClose }: ResumePreviewM
       <div className="relative flex h-full min-h-0 flex-col">
         {loading && <div role="status" className="absolute inset-0 flex items-center justify-center text-muted-ink">Loading preview...</div>}
         {error && <div role="status" className="absolute inset-0 flex items-center justify-center px-6 text-center text-red-700 dark:text-red-400">{error}</div>}
-        
+
         {data && !loading && !error && (
           <>
             {data.isPdf ? (

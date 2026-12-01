@@ -33,7 +33,7 @@ export function CookieConsentBanner() {
         <div className="px-5 py-4 flex flex-row items-center justify-between gap-4">
           <div className="text-sm text-muted-ink min-w-0">
             <p className="hidden sm:block">
-              We only use essential cookies to keep you logged in and local storage to save your UI preferences. 
+              We only use essential cookies to keep you logged in and local storage to save your UI preferences.
               We do not use tracking or marketing cookies. Learn more in our{' '}
               <Link href="/privacy" className="link-ink">
                 Privacy Policy
