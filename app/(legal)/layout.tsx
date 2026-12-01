@@ -51,7 +51,7 @@ export default function LegalLayout({
       <footer className="border-t border-hairline">
         <nav
           aria-label="Legal"
-          className="max-w-[680px] mx-auto px-5 sm:px-16 pt-4 pb-24 flex flex-wrap items-center gap-x-6"
+          className="max-w-[680px] mx-auto px-5 sm:px-16 pt-4 pb-40 sm:pb-44 flex flex-wrap items-center gap-x-6"
         >
           <Link
             href="/terms"
