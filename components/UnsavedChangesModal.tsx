@@ -56,6 +56,7 @@ export default function UnsavedChangesModal({ isOpen, onConfirm, onCancel }: Uns
             variant="secondary"
             type="button"
             autoFocus
+            className="px-4 rounded-ledger"
             onClick={onCancel}
           >
             Stay on page
