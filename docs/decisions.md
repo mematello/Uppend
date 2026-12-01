@@ -851,3 +851,30 @@
 - Decision: Legal copy must not change. Gate = text extraction of the prerendered <main> from .next/server/app/{terms,privacy}.html (strip comments and tags, HtmlDecode, collapse whitespace): tail hash from the first <section> must equal the pre-change baseline (terms 1A9DB50D...B4BF, privacy 750DFA1F...768E); head literals compared as strings; ordered tag sequence compared (terms 23 to 24 tags, privacy 39 to 40, the only addition being the LEGAL eyebrow). The draft notice moved from before the h1 to after the Last Updated line (text unchanged), and a LEGAL eyebrow was added as the only new text node; a DRAFT tag shown in the Design preview was dropped because it would add text.
 - Note: the planning chat typed an ASCII hyphen where the source has an em-dash in the notice; the console renders it as "-". Gates build the dash as [char]0x2014 and never type it.
 - Known copy issues left unchanged (need owner or legal approval, not this branch): privacy section 1 renders backticks around raw_jd literally; privacy section 5 says to contact us but gives no contact method.
+
+## [2026-12-01] Modals and states (Session 35) - Dialog primitive and portal requirement
+- Context: `UnsavedChangesModal`, `ResumePreviewModal`, and confirmation flows needed a shared modal shell matching the paper/ink ledger visual language without duplicating overlay/card markup.
+- Decision: Added `components/ui/Dialog.tsx` (`size: 'sm' | 'lg'`, `z-[100]` `bg-scrim` overlay, `role="dialog"`, `aria-modal`, `aria-labelledby`, eyebrow header, body, footer). Callers must wrap `Dialog` in `createPortal(..., document.body)` because `app/(protected)/template.tsx` applies a CSS `transform` (`animate-page-fade-in`) that creates a new containing block and breaks `position: fixed`.
+- Deferred follow-ups: Delete and logout modals still hand-roll their overlays (GitHub issue `#50`), and `Dialog` has no focus trap or focus restore (GitHub issue `#51`).
+
+## [2026-12-01] Modals and states (Session 35) - ConfirmDialog and replacement of 9 native calls (owner-approved logic exceptions)
+- Context: Step 0 found 8 native `window.confirm` / `alert` calls in Settings (`SettingsClient.tsx` 5, `ClearLocalDataButton.tsx` 3), and a repo-wide grep found a 9th (`DashboardClient.tsx:109`).
+- Decision: Added `components/ui/ConfirmDialog.tsx` (portal with `mounted` guard, Esc and backdrop cancel, autofocused secondary `Cancel` button, `whitespace-pre-line` message, destructive red-700/dark red-800 or primary confirm) and replaced all 9 native calls across three per-file logic-exception commits (`c023177`, `becb827`, `70f14d7`). Zero `confirm(` or `alert(` calls remain in `app/` or `components/`.
+- Details:
+  - `ClearLocalDataButton` dropped the post-clear success `alert` because `window.location.reload()` runs on the next line.
+  - Dashboard status-update failure (`DashboardClient.tsx`) and Settings resume/export errors (`SettingsClient.tsx`, `ClearLocalDataButton.tsx`) render inline `role="status"` lines in `text-red-700 dark:text-red-400`.
+  - `SettingsClient.tsx` model block (`isBlocked` through `isCurrentlyActiveFallback`, 32 lines) stayed byte-identical to `main` (`E8A6779E3CC2452051DB576A895F373DAD81E5245E745F10F19B1E24B25946BD`). The prelude changed by design (`B033094DB83BDE62F1364D3792A600B05399E333BFF2683859C99542CA5A6CCB` main lines 28–514 to `EBD2066C705782E77741CEE0AF6DF18568BE839F2EA2E1CC7E84B985B67A1EE5` branch lines 29–530; first-`return` slice `0DCE2C7B...` lines 28–162 to `38FA2DFC...` lines 29–173).
+- Testing trade-off: Vitest runs in `node` environment with no DOM test setup, so no unit tests were added for dialog flows, and authenticated Settings/Dashboard failure paths were not runtime-tested. Covered instead via `tsc`, `eslint`, `dead-class-scan`, `contrast.mjs`, and the pending owner device checklist.
+
+## [2026-12-01] Modals and states (Session 35) - UnsavedChangesModal exceptions landed in restyle commit
+- Context: `UnsavedChangesModal` (`218e5a9`) included owner-approved behavior exceptions (Esc cancel, backdrop click cancel, autofocus on `"Stay on page"`).
+- Decision / Deviation: Those exceptions landed directly in the restyle commit `218e5a9` without unit tests rather than in a separate logic commit. Kept as-is per the no-history-rewrite rule; `fa9023c` added `px-4 rounded-ledger` to `"Stay on page"` (`Button` primitive has no default padding or radius).
+
+## [2026-12-01] Modals and states (Session 35) - Cookie banner, bottom-right placement, and legal footer clearance
+- Decision: Restyled `CookieConsentBanner` (`fc8c748`) and placed it bottom-right on `sm:` (`z-40`, `sm:bottom-4 sm:right-4 sm:max-w-[560px]`, `8288538`). Raised `app/(legal)/layout.tsx` footer bottom padding from `pb-24` to `pb-40 sm:pb-44` (`5d51b0c`) after Playwright measured the 96px clearance overlapping the last footer link on mobile.
+- Measured result & accepted trade-off: On `/terms` and `/privacy`, signed gap (`banner top - last footer link bottom`) is `+22.4px` at 390px and `+21.2px` at 768px/1280px, and `aside.right = viewport.width - 16` at `sm` and up. Accepted: after dismissing the banner, the legal footer retains the extra bottom blank space.
+
+## [2026-12-01] Modals and states (Session 35) - Root not-found, error boundary, and Settings skeleton
+- Decision: Added `app/not-found.tsx` (`7118cc5`) and client `app/error.tsx` (`133fcc3`). `error.tsx` logs via `console.error`, renders optional `error.digest` as `"Reference: ..."`, and never renders `error.message` or data-safety claims. `app/global-error.tsx` is deferred.
+- Note: `middleware.ts` redirects unauthenticated unknown URLs to `/login`, so the 404 card is only seen when signed in or on a public route.
+- Settings skeleton (`app/(protected)/settings/loading.tsx`): updated from 4 to 6 panels (`efd79a9`) to match the 6 sections in `SettingsClient.tsx`, followed by `4ce52c1` to restore LF line endings.
