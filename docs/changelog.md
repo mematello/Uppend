@@ -1,7 +1,7 @@
 # Uppend — Changelog
 
 ## [2026-12-01] (Session 35)
-- Implemented: Modals, cookie banner, and state boundaries redesign on branch `redesign/modals-states` (16 code commits on top of `main` at `4995bc7`, NOT merged; owner device pass and production smoke test pending):
+- Implemented: Modals, cookie banner, and state boundaries redesign on branch `redesign/modals-states` (tip `6bcb9ef`, 22 commits on top of `main` at `4995bc7`, merged into `main` via `--no-ff` as `d66716f2926a414f4182b94574a713c0f62a7739` on 2026-12-02 and pushed to `origin/main`):
   - `d85a768` feat(ui): add Dialog primitive (`components/ui/Dialog.tsx`)
   - `218e5a9` feat(modals): restyle UnsavedChangesModal on Dialog primitive (owner-approved exceptions: Esc cancel, backdrop cancel, autofocus on `"Stay on page"`, landed in the restyle commit with no unit tests)
   - `5179f24` feat(modals): restyle ResumePreviewModal on Dialog primitive (`size="lg"`, 44px `X` close button)
@@ -25,12 +25,17 @@
   - Legal copy gate: `/terms` and `/privacy` tail hashes equal baselines (`1A9DB50D...B4BF` and `750DFA1F...768E`).
   - Playwright runtime checks: cookie banner height 138px (390px) / 139px (768px, 1280px), right edge `= viewport width - 16` at `sm` and up, `/terms` & `/privacy` footer signed gap `+22.4px` (390px) / `+21.2px` (768px, 1280px); `/new` `UnsavedChangesModal` buttons 16px horizontal padding / 44px height, autofocus on `"Stay on page"`, Esc closes; temporary `/auth/callback-e2e-err` (500) and `/auth/callback-e2e-nf` (404) cleared cookie banner by 181–212px across light/dark at 390x844 and 1280x800 (temporary routes deleted after check).
   - Not runtime-tested: `ConfirmDialog` flows and Dashboard failure path (require an authenticated session).
+  - Post-merge gate on `main` `d66716f` (owner PowerShell): `git merge-base --is-ancestor` exit 0; `git diff redesign/modals-states main --stat` empty; `tsc` exit 0; 11 files / 130 tests passed; `build` exit 0; `dead-class-scan` 12 files, 359 verified, 0 unexpected, 3 unresolved dynamic expressions (`DashboardClient` `STATUS_COLORS[app.status]`; `Dialog.tsx` `overlayVisibilityClasses` and `cardClassName`, both compile-proved in Group 5 with all 16 tokens matching); `contrast` exit 0. After the push, `git fetch` showed local `main` and `origin/main` both `d66716f` with a clean tree.
+  - Owner reports: device pass on the branch complete and looks good; production smoke test for the modals, cookie banner, and state pages complete, everything reflected; Sessions 28–34 production smoke test complete. Itemised checklists not recorded (UNVERIFIED).
 - Note (process incidents this session):
   (a) Group 5 report opened with a status sentence and contained a self-correction note; Block 4 was pasted twice, the first copy had a stray `SettingsClient:472` line inside the `ClearLocalDataButton` lines, and the final copy was corrupted by markdown rendering;
   (b) `efd79a9` rewrote all 41 lines of `app/(protected)/settings/loading.tsx` (CRLF), fixed by `4ce52c1`;
   (c) Group 6 and Group 7 reports opened with status sentences despite the no-narration rule;
   (d) Planning-chat errors: Group 7 prompt said eight commits while listing six; one constraint lacked the word "else"; the first prelude `BlockHash` end pattern matched a nested `return` and covered only lines 28 to 162 (`0DCE2C7B...` / `38FA2DFC...`); the first native-confirm default contradicted the owner-approved plan;
-  (e) `UnsavedChangesModal` behavior exceptions landed in the restyle commit (`218e5a9`) without unit tests.
+  (e) `UnsavedChangesModal` behavior exceptions landed in the restyle commit (`218e5a9`) without unit tests;
+  (f) `main` was pushed before the planning-chat sign-off on the post-merge gate; no harm found;
+  (g) the pre-merge build on the branch tip exited 1 once with `next/font/google` resolve errors for JetBrains Mono in the log tail; the same tree built with exit 0 after the merge; cause consistent with a transient Google Fonts fetch failure, not reproduced;
+  (h) the Group 8 manifest row for `docs/manifest.md` itself still said `~522` and `2026-10-31`.
 
 ## [2026-10-31] (Session 34)
 - Implemented: Terms + Privacy redesign on branch `redesign/terms-privacy` (5 code commits plus a docs commit `7f8a4e0` on top of `main` at `483e979`, merged into `main` via `--no-ff` at `1b6d157` and pushed to origin/main):
