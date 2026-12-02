@@ -878,3 +878,8 @@
 - Decision: Added `app/not-found.tsx` (`7118cc5`) and client `app/error.tsx` (`133fcc3`). `error.tsx` logs via `console.error`, renders optional `error.digest` as `"Reference: ..."`, and never renders `error.message` or data-safety claims. `app/global-error.tsx` is deferred.
 - Note: `middleware.ts` redirects unauthenticated unknown URLs to `/login`, so the 404 card is only seen when signed in or on a public route.
 - Settings skeleton (`app/(protected)/settings/loading.tsx`): updated from 4 to 6 panels (`efd79a9`) to match the 6 sections in `SettingsClient.tsx`, followed by `4ce52c1` to restore LF line endings.
+
+## [2026-12-02] Session 35 close: SettingsClient prelude hash method
+- Method: `BlockHash` from the line matching `^export default function SettingsClient` through the first line matching `^  return \(` inclusive.
+- Measured values: pre-Session 35 `main` (`4995bc7`, lines 28–514) = `B033094DB83BDE62F1364D3792A600B05399E333BFF2683859C99542CA5A6CCB`; `redesign/modals-states` (`70f14d7` / merged `d66716f`, lines 29–530) = `EBD2066C705782E77741CEE0AF6DF18568BE839F2EA2E1CC7E84B985B67A1EE5`.
+- Non-comparability note: This span includes the `return (` line itself and is not comparable by line count to the Session 32 baseline (`486` lines, SHA-256 `be599c916defe9472b4d069a44939c806c737ed754bc9dc3c52a40c482f38c29`), which stopped before `return (`. Future gates compare `main` against the branch using the same patterns.
