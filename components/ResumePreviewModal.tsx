@@ -1,8 +1,8 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-
+import Dialog from "./ui/Dialog";
+import { X } from "lucide-react";
 interface ResumePreviewModalProps {
   resumeId: string | null;
   onClose: () => void;
@@ -44,37 +44,46 @@ export default function ResumePreviewModal({ resumeId, onClose }: ResumePreviewM
   if (!resumeId) return null;
 
   const content = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={onClose}>
-      <div className="bg-white dark:bg-zinc-900 rounded-lg shadow-xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-zinc-800">
-          <h2 className="text-lg font-semibold font-display text-gray-900 dark:text-zinc-100">Resume Preview</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100 text-2xl leading-none">&times;</button>
-        </div>
-        <div className="flex-1 p-4 overflow-hidden relative flex flex-col">
-          {loading && <div className="absolute inset-0 flex items-center justify-center text-gray-500">Loading preview...</div>}
-          {error && <div className="absolute inset-0 flex items-center justify-center text-red-500">{error}</div>}
-          
-          {data && !loading && !error && (
-            <>
-              {data.isPdf ? (
-                <iframe src={data.signedUrl} className="w-full h-full border-0 rounded" />
-              ) : data.extractedText ? (
-                <div className="w-full h-full overflow-y-auto whitespace-pre-wrap p-6 bg-gray-50 dark:bg-zinc-950 text-gray-800 dark:text-zinc-200 rounded text-sm leading-relaxed border border-gray-200 dark:border-zinc-800">
-                  {data.extractedText}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full">
-                  <p className="mb-4 text-gray-600 dark:text-zinc-400">Preview unavailable — download the file to view it.</p>
-                  <a href={data.signedUrl} download className="btn-primary px-4 py-2 rounded font-medium transition-colors">
-                    Download Resume
-                  </a>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+    <Dialog
+      labelId="resume-preview-label"
+      eyebrow="Resume preview"
+      size="lg"
+      onBackdropClick={onClose}
+      headerAction={
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close resume preview"
+          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 -mr-2 rounded-ledger text-muted-ink hover:text-ink hover:bg-row-hover focus-ink"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
+      }
+    >
+      <div className="relative flex h-full min-h-0 flex-col">
+        {loading && <div role="status" className="absolute inset-0 flex items-center justify-center text-muted-ink">Loading preview...</div>}
+        {error && <div role="status" className="absolute inset-0 flex items-center justify-center px-6 text-center text-red-700 dark:text-red-400">{error}</div>}
+
+        {data && !loading && !error && (
+          <>
+            {data.isPdf ? (
+              <iframe src={data.signedUrl} className="w-full h-full border-0 rounded-ledger" title="Resume preview" />
+            ) : data.extractedText ? (
+              <div className="w-full h-full overflow-y-auto whitespace-pre-wrap p-5 bg-paper text-ink rounded-ledger text-sm leading-relaxed border border-hairline">
+                {data.extractedText}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full">
+                <p className="mb-4 text-muted-ink">Preview unavailable — download the file to view it.</p>
+                <a href={data.signedUrl} download className="btn-primary rounded-ledger min-h-[44px] inline-flex items-center justify-center px-4 font-medium">
+                  Download Resume
+                </a>
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 
   return typeof document !== "undefined" ? createPortal(content, document.body) : null;

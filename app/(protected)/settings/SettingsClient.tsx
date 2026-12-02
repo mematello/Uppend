@@ -14,6 +14,7 @@ import { Alert } from '../../../components/ui/Alert';
 import { messageTone } from '../../../lib/utils/message-tone';
 import { Field } from '../../../components/ui/Field';
 import { Button } from '../../../components/ui/Button';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import {
   SettingsSection,
   SettingsGroup,
@@ -52,6 +53,13 @@ export default function SettingsClient({
   const [keyMessage, setKeyMessage] = useState({ text: '', type: '' });
   const [providerMessage, setProviderMessage] = useState({ text: '', type: '' });
   const [deleteKeyMessage, setDeleteKeyMessage] = useState({ text: '', type: '' });
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { kind: 'apiKey'; provider: string; message: string }
+    | { kind: 'resume'; id: string; message: string }
+    | null
+  >(null);
+  const [resumeMessage, setResumeMessage] = useState<{ text: string; type: 'error' | '' }>({ text: '', type: '' });
+  const [exportMessage, setExportMessage] = useState<{ text: string; type: 'error' | '' }>({ text: '', type: '' });
 
   // Handlers for AI Providers
   const handleUpdatePreferredProvider = async (provider: string) => {
@@ -115,15 +123,18 @@ export default function SettingsClient({
     setIsSavingKey(false);
   };
 
-  const handleDeleteApiKey = async (provider: string) => {
+  const handleDeleteApiKey = (provider: string) => {
     setDeleteKeyMessage({ text: '', type: '' });
     const isLastKey = apiKeys.length === 1;
     let confirmMsg = `Are you sure you want to delete your ${PROVIDER_DISPLAY_NAMES[provider] || provider} API key?`;
     if (isLastKey) {
       confirmMsg += "\n\nYou will return to the shared AI pool; its lifetime free uses may already be used up.";
     }
-    if (!window.confirm(confirmMsg)) return;
-    
+    setPendingConfirm({ kind: 'apiKey', provider, message: confirmMsg });
+    return;
+  };
+
+  const executeDeleteApiKey = async (provider: string) => {
     const result = await deleteApiKey(provider);
     if (result.error) {
       setDeleteKeyMessage({ text: result.error, type: 'error' });
@@ -336,8 +347,9 @@ export default function SettingsClient({
   };
 
   const handleExportData = (format: 'csv' | 'json' | 'xlsx') => {
+    setExportMessage({ text: '', type: '' });
     if (!applications || applications.length === 0) {
-      alert("No applications to export.");
+      setExportMessage({ text: "No applications to export.", type: 'error' });
       return;
     }
 
@@ -457,9 +469,12 @@ export default function SettingsClient({
     }
   };
 
-  const handleDeleteResume = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this resume?")) return;
-    
+  const handleDeleteResume = (id: string) => {
+    setPendingConfirm({ kind: 'resume', id, message: "Are you sure you want to delete this resume?" });
+  }
+
+  const executeDeleteResume = async (id: string) => {
+    setResumeMessage({ text: '', type: '' });
     try {
       const res = await fetch(`/api/resumes/${id}`, { method: 'DELETE' });
       if (!res.ok) {
@@ -469,11 +484,12 @@ export default function SettingsClient({
       setResumes(prev => prev.filter(r => r.id !== id));
       router.refresh();
     } catch (err: unknown) {
-      alert("Failed to delete resume: " + (err as Error).message);
+      setResumeMessage({ text: "Failed to delete resume: " + (err as Error).message, type: 'error' });
     }
   }
 
   const handleSetCurrentResume = async (id: string) => {
+    setResumeMessage({ text: '', type: '' });
     try {
       const res = await fetch(`/api/resumes/${id}`, {
         method: 'PATCH',
@@ -487,7 +503,7 @@ export default function SettingsClient({
       setResumes(prev => prev.map(r => ({ ...r, is_current: r.id === id })));
       router.refresh();
     } catch (err: unknown) {
-      alert("Failed to update current resume: " + (err as Error).message);
+      setResumeMessage({ text: "Failed to update current resume: " + (err as Error).message, type: 'error' });
     }
   }
 
@@ -1029,6 +1045,11 @@ export default function SettingsClient({
             ))
           )}
         </SettingsGroup>
+        {resumeMessage.text && (
+          <p role="status" className="text-sm mt-3 text-red-700 dark:text-red-400">
+            {resumeMessage.text}
+          </p>
+        )}
       </SettingsSection>
 
       {/* Data Export */}
@@ -1062,6 +1083,11 @@ export default function SettingsClient({
             </Button>
           </div>
         </div>
+        {exportMessage.text && (
+          <p role="status" className="text-sm mt-3 text-red-700 dark:text-red-400">
+            {exportMessage.text}
+          </p>
+        )}
       </SettingsSection>
 
       {/* Danger Zone */}
@@ -1127,6 +1153,24 @@ export default function SettingsClient({
         )}
       </SettingsSection>
       <ResumePreviewModal resumeId={previewResumeId} onClose={() => setPreviewResumeId(null)} />
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        eyebrow={pendingConfirm?.kind === 'apiKey' ? 'Delete API key' : 'Delete resume'}
+        message={pendingConfirm?.message ?? ''}
+        confirmLabel={pendingConfirm?.kind === 'apiKey' ? 'Delete key' : 'Delete resume'}
+        destructive
+        onConfirm={() => {
+          const current = pendingConfirm;
+          setPendingConfirm(null);
+          if (!current) return;
+          if (current.kind === 'apiKey') {
+            executeDeleteApiKey(current.provider);
+          } else {
+            executeDeleteResume(current.id);
+          }
+        }}
+        onCancel={() => setPendingConfirm(null)}
+      />
     </div>
   );
 }

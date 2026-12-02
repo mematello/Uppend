@@ -20,9 +20,9 @@ export default function SettingsLoading() {
           ))}
         </div>
 
-        {/* Right column with four panels */}
+        {/* Right column with six panels */}
         <div className="space-y-6 min-w-0">
-          {[...Array(4)].map((_, i) => (
+          {[...Array(6)].map((_, i) => (
             <div key={i} className="bg-card border border-hairline rounded-ledger p-5 space-y-4">
               <div className={`h-5 w-36 ${skel}`} />
               <div className="space-y-3">

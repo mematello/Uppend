@@ -3,6 +3,8 @@
 ## High-level structure
 ```text
 app/
+  error.tsx             → Root client error boundary (logs error, optional digest, no error.message)
+  not-found.tsx         → Root 404 page (middleware redirects unauthenticated unknown URLs to /login)
   (auth)/               → Login, signup, and shared auth layout
   (protected)/          → Authenticated dashboard, new application flow, application detail (/applications/[id]), settings, onboarding, and migrate
   (legal)/              → Static legal pages (Terms & Conditions, Privacy Policy) under a shared ledger shell layout (landing-pattern header with ThemeToggle, icon-only back control, minimal legal footer)
@@ -17,13 +19,14 @@ components/
   landing/              → Modular marketing landing page sections (LandingHeader, LandingHero, FlowDemo, DemoPanels, HowItWorks, PrivacyNotice, SiteFooter, OriginStory, landing.module.css)
   settings/             → Shared settings layout primitives (SettingsLayout.tsx: SettingsSection, SettingsGroup, SettingsRow, SettingsFooter, SettingsSaveButton)
   onboarding/           → OnboardingBackdrop.tsx (faint 32px ruled grid decorative backdrop on --paper for onboarding flow)
-  ui/                     Presentational primitives (Button.tsx, Chip.tsx, Panel.tsx, PageHeader.tsx, Field.tsx [variants: input, select, textarea, toggle], Alert.tsx)
+  ui/                     Presentational primitives (Button.tsx, Chip.tsx, Panel.tsx, PageHeader.tsx, Field.tsx [variants: input, select, textarea, toggle], Alert.tsx, Dialog.tsx, ConfirmDialog.tsx)
   MobileNavMenu.tsx       Disclosure navigation menu on mobile screens
   ThemeToggle.tsx       → Dark/light mode toggle
+  CookieConsentBanner.tsx → Fixed z-40 consent card (mobile bottom bar, sm: bottom-right card)
   ResumeUploader.tsx    → Shared component for resume uploads with layout prop ('stacked' for Onboarding, 'rows' for Settings) and native dropzone
-  ResumePreviewModal.tsx→ Portal-based modal for previewing uploaded resumes
-  UnsavedChangesModal.tsx → Portal-based guard modal for preventing loss of unsaved form edits
-  ClearLocalDataButton.tsx → Settings trigger for wiping IndexedDB local storage (signed-in leftover cleanup)
+  ResumePreviewModal.tsx→ Portal-based Dialog (size="lg") modal for previewing uploaded resumes
+  UnsavedChangesModal.tsx → Portal-based Dialog guard modal for preventing loss of unsaved form edits (Esc/backdrop cancel, autofocused Stay on page)
+  ClearLocalDataButton.tsx → Settings trigger for wiping IndexedDB local storage using ConfirmDialog and inline error status
 lib/
   fonts.ts              → Display (Fraunces) and label (JetBrains Mono) Google Fonts loader with CSS variables
   constants.ts          → Application constants and source resolution (resolveExtractedSource)

@@ -1,6 +1,6 @@
 # Uppend — Design Language & Visual System
 
-*Single source of truth for Uppend's visual language established in Session 28, extended in Session 29, updated in Session 32 (Settings redesign), and extended in Session 33 (auth/onboarding/migrate) and Session 34 (terms/privacy). Future UI development—including the full redesign of application pages—must follow these tokens, components, and rules.*
+*Single source of truth for Uppend's visual language established in Session 28, extended in Session 29, updated in Session 32 (Settings redesign), and extended in Session 33 (auth/onboarding/migrate), Session 34 (terms/privacy), and Session 35 (modals, cookie banner, and state boundaries). Future UI development—including the full redesign of application pages—must follow these tokens, components, and rules.*
 
 ---
 
@@ -108,6 +108,10 @@ Fonts defined in `lib/fonts.ts` and loaded globally in `app/layout.tsx:33`.
 | **Dashboard Loading Skeleton** | `animate-pulse bg-row-hover` | `app/(protected)/dashboard/loading.tsx` | Dashboard page route | Server component; mirrors final layout structure (nav bar, stats grid, toolbar, ledger rows, pagination) with `animate-pulse` placeholder blocks using `bg-row-hover` on `bg-card` cells. |
 | **Alert** | `border border-hairline bg-card text-ink` | `components/ui/Alert.tsx` | New Application, Settings | Surface banner primitive (`rounded-ledger p-4 text-sm`). Supports `tone="default"`, `tone="success"` (neutral ink tint `border-ink` + 10% ink mix), and `tone="error"` (red tint). |
 | **Back Button** | `.btn-secondary rounded-ledger min-h-[44px] min-w-[44px]` | `app/(protected)/new/page.tsx` | Secondary flows | Touch target navigation button with `ArrowLeft`; uses `resolveBackNavigation` for history-aware back navigation with modified-click bypass. |
+| **Dialog** | `bg-card border border-hairline rounded-ledger` | `components/ui/Dialog.tsx` | Modals (`UnsavedChangesModal`, `ResumePreviewModal`, `ConfirmDialog`) | Fixed `z-[100]` `bg-scrim` overlay; `sm` (`max-w-md`) or `lg` (`max-w-4xl h-[85vh]`) card with `role="dialog"`, `aria-modal`, `aria-labelledby`, eyebrow header, body, and footer. Callers portal to `document.body`. |
+| **ConfirmDialog** | `Dialog` + `ConfirmDialog` portal | `components/ui/ConfirmDialog.tsx` | Settings (`SettingsClient`, `ClearLocalDataButton`) | Portal confirmation modal with Esc/backdrop cancel, autofocused secondary Cancel button, `whitespace-pre-line` message, and destructive (`bg-red-700 dark:bg-red-800 text-white`) or primary Confirm action. |
+| **Cookie Banner** | `bg-card border-hairline sm:rounded-ledger` | `components/CookieConsentBanner.tsx` | Global (`app/layout.tsx`) | Fixed `z-40` bottom bar on mobile, bottom-right card (`sm:bottom-4 sm:right-4 sm:max-w-[560px]`) on desktop; `"Essential Cookies Only"` eyebrow and `.btn-primary` `"Understood"` dismiss button. |
+| **Error & Not-Found Pages** | `bg-paper` / `max-w-[480px] bg-card rounded-ledger` | `app/error.tsx`, `app/not-found.tsx` | Root error & 404 boundaries | Centered `min-h-screen` card (`pb-40 sm:pb-44` clearance); `font-label` eyebrow, `font-display text-2xl` heading, `border-t` action footer. `error.tsx` logs error and shows optional `digest` only. |
 
 ### Presentational UI Primitives (`components/ui/*`)
 
@@ -290,10 +294,10 @@ The `/applications/[id]` detail view implements direction B (split rail):
    - **Status Typography**: Status and metadata indicators strictly use `.font-label` (`JetBrains Mono text-xs uppercase tracking-wider`).
 5. **Status Badges**: Must be `inline-flex` without `w-full` (`DashboardClient.tsx:440`).
 6. **Stacked Mobile Dashboard**: Tables transition to stacked cards on mobile (`thead hidden md:table-header-group`, `tbody block md:table-row-group`, `tr block md:table-row` in `DashboardClient.tsx:379,409,490`).
-7. **Portal Modals**: Modals mount to `document.body` via `createPortal` with fixed positioning (`ApplicationDetailClient.tsx:520`, `ResumePreviewModal.tsx:80`, `UnsavedChangesModal.tsx:64`, `LogoutButton.tsx`).
+7. **Portal Modals**: Modals mount to `document.body` via `createPortal` with fixed positioning (`ApplicationDetailClient.tsx:520`, `ResumePreviewModal.tsx`, `UnsavedChangesModal.tsx`, `ConfirmDialog.tsx`, `LogoutButton.tsx`).
 8. **Touch Targets**: Minimum 44px tap targets (`min-h-[44px]` in `LandingHeader.tsx:31`, `ThemeToggle.tsx:37`, `DashboardClient.tsx:247`, logout modal action buttons).
 9. **Presentational Scope**: UI tasks must never touch data fetching, API routes, or RLS (`AGENTS.md:13`).
-10. **Z-Index Stack**: Sticky nav (`z-30`), popovers / anchored dropdowns (`z-20`), overlay backdrops (`z-10`), modal portals (`z-[100]`). Never assign an ad-hoc z-value outside this ladder.
+10. **Z-Index Stack**: Cookie banner (`z-40`), sticky nav (`z-30`), popovers / anchored dropdowns (`z-20`), overlay backdrops (`z-10`), modal portals (`z-[100]`). Never assign an ad-hoc z-value outside this ladder.
 11. **Form Input & Grid Cell Contraction Guard**:
    - Form inputs (`variant="input"` in `Field.tsx`) must declare `w-full min-w-0 max-w-full`. Native date pickers (`<input type="date">`) enforce rigid intrinsic minimum content widths in WebKit/iOS Safari; `min-w-0 max-w-full` enables the input to shrink fluidly and strictly adhere to container bounds without overflowing.
    - Grid cell wrappers containing form controls inside CSS Grid containers must declare `min-w-0` to override the CSS Grid default `min-width: auto`, preventing intrinsic-size track blowout and cross-column overlaps on narrow viewports (`ApplicationDetailClient.tsx:625,646,663,676,689,702,715,731`).
@@ -406,23 +410,23 @@ Purely decorative ruled-paper backdrop. `aria-hidden="true"`, `absolute inset-0 
 
 - **Token Duplication**: Color tokens are declared in both `components/landing/landing.module.css` (`--landing-*`) and `app/globals.css` (`--*`). Unify into `globals.css` as single source.
 - **Landing Hardcoded Literals**: In `components/landing/DemoPanels.tsx` and `landing.module.css`, `#121212` is hardcoded for text on `--landing-accent` buttons instead of referencing `var(--on-accent)`.
-- **Cookie Banner Mobile Clearance**: Fixed CookieConsentBanner mobile clearance above footer is estimated and unmeasured on small viewports.
-- **App Radii Inconsistency**: Most authenticated pages still use legacy `rounded-lg`, `rounded-xl`, `rounded-2xl`. Dashboard components on `redesign/dashboard`, application detail on `redesign/application-detail`, Settings on `redesign/settings`, and auth/onboarding/migrate on `redesign/auth-onboarding-migrate` have been migrated to `rounded-ledger` / `rounded-sm`; terms/privacy on redesign/terms-privacy; remaining pages (modals, cookie banner) pending.
-- **Dead Plugin Classes**: References to `animate-in`, `fade-in` removed from auth, migrate, and onboarding pages. Remaining references in `UnsavedChangesModal`, `ResumePreviewModal` (scheduled for modals redesign pass). `prose` and `prose-invert` are removed from the legal pages on redesign/terms-privacy.
+- **App Radii Inconsistency**: Legacy `rounded-lg`, `rounded-xl`, `rounded-2xl` have been migrated to `rounded-ledger` / `rounded-sm` across dashboard, application detail, Settings, auth/onboarding/migrate, terms/privacy, and modals/cookie banner; check remaining unvisited surfaces during future work.
+- **Dead Plugin Classes**: References to `animate-in`, `fade-in`, `zoom-in`, `prose`, and `prose-invert` have been removed from auth, migrate, onboarding, legal pages, `UnsavedChangesModal`, and `ResumePreviewModal`.
 - **Unused Hero Video Asset**: `public/videos/uppend-vid-demo.mp4` (~4.65 MB) remains in the repository after landing redesign.
 - **Missing `metadataBase` & OG Image**: Next.js logs build warnings regarding unconfigured `metadataBase`, and OG images are pending creation.
 - **Heatmap tile contrast (Group D)**: `scripts/ui-checks/contrast.mjs` evaluates all five tile levels (0–4) and the today-ring against `--card`; results are informational — no failing pair found at the chosen opacity ladder, but values should be re-verified if the tile ramp changes.
-- **Modal Component Legacy Styling**: `UnsavedChangesModal` and `ResumePreviewModal` retain legacy styling with dead Tailwind animation classes (`animate-in`, `fade-in-0`, `zoom-in-95`). Scheduled for migration in the final modals + cookie banner redesign pass.
+- **Button Primitive Has No Default Padding or Radius**: `components/ui/Button.tsx` does not bake in horizontal padding or border radius; callers must pass `px-4 rounded-ledger` explicitly (multi-line callers remain unaudited).
+- **Delete and Logout Modals Hand-Roll Overlay**: `ApplicationDetailClient.tsx` delete modal and `LogoutButton.tsx` hand-roll their scrim/card markup instead of using `Dialog` (tracked in GitHub issue `#50`).
+- **No `Dialog` Focus Trap or Focus Restore**: `Dialog` / `ConfirmDialog` / `UnsavedChangesModal` do not trap Tab focus or restore focus to the triggering element on close (tracked in GitHub issue `#51`).
+- **Dismissed-Banner Blank Space on Legal Footer**: `app/(legal)/layout.tsx` uses `pb-40 sm:pb-44` to clear the fixed `CookieConsentBanner`; after dismissal, the footer retains the extra bottom blank space (accepted trade-off).
+- **No `global-error.tsx`**: Root `app/error.tsx` handles route-level errors; `app/global-error.tsx` is intentionally deferred.
+- **Empty States Not Revisited**: Existing empty states (such as `DashboardClient.tsx`) were not redesigned on `redesign/modals-states`.
 - **Alert Success Tone Usage**: The `Alert` component's `success` tone (`border-ink bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]`) is compiled and contrast-verified but currently unused across `/new` and `/applications/[id]` (save bar toasts on both pages are plain text; local mode and exhaustion banners use `default`).
 - **Dead-Class Scanner Object-Literal Limitations**: `scripts/ui-checks/dead-class-scan.mjs` parses uppercase-named const declarations (`const [A-Z0-9_]+ = { ... }`) as class dictionary tables, causing any uppercase display-string maps (such as the former `STATUS_LABEL`) to produce false-positive dead-class errors. Conversely, object maps with lowercase or camelCase names (such as `toneStyles` in `Alert.tsx`) are ignored entirely by the scanner and require manual verification and compile proof via grep.
 - **Form handleBlur isDirty Marking**: In `ApplicationDetailClient.tsx`, numeric score field blur handlers (`handleBlur`) unconditionally call `setIsDirty(true)` on every blur event regardless of whether the field value was modified (pre-existing behavior).
 - **Unbroken Page Titles in PageHeader**: `PageHeader.tsx` heading does not include `break-words`. Extremely long unbroken application titles (e.g. URLs or single long strings) are untested for horizontal overflow.
 - **STATUS_CHIP Token Map Duplication**: The `STATUS_CHIP` class dictionary is duplicated locally between `DashboardClient.tsx` and `ApplicationDetailClient.tsx` rather than shared from a single utility module.
 - **Chip and Red-Outline Button Class Duplication**: Status chip class strings and red-outline button classes are duplicated locally inside `SettingsClient.tsx` rather than shared as extracted component primitives.
-- **Settings Loading Skeleton Panel Count**: `app/(protected)/settings/loading.tsx` renders four placeholder panels while the implemented `SettingsClient.tsx` contains six panels (`account`, `reminders`, `ai`, `resumes`, `data`, `danger`).
-- **Unenforced Dropzone Accept Filter**: The `ResumeUploader` drag-and-drop zone relies on server-side validation; dropped non-PDF files are not client-rejected prior to upload.
-- **Hard-coded Free Uses Total**: The AI panel free uses counter hard-codes `"of 5"` rather than referencing a centralized configuration constant.
-- **handleModelChange Error Suppression**: In `SettingsClient.tsx`, `handleModelChange` ignores the Supabase error return (silent failure, pre-existing).
 - **Daily Goal Snap-to-1**: In `SettingsClient.tsx`, the daily goal `onChange` handler uses `parseInt(...) || 1`, so clearing the field snaps the value back to 1 (pre-existing).
 
 ---
@@ -453,7 +457,13 @@ All paths verified via `git ls-files`:
   - `app/(protected)/dashboard/page.tsx` (server component; auth, data fetch, layout shell)
   - `components/LogoutButton.tsx` (logout trigger + scrim modal portal)
   - `components/ThemeToggle.tsx` (icon-only theme toggle, no title attribute)
-  - `components/ui/Button.tsx`, `components/ui/Chip.tsx`, `components/ui/Panel.tsx`, `components/ui/PageHeader.tsx`, `components/ui/Field.tsx`, `components/ui/Alert.tsx` (shared UI primitives)
+  - `components/ui/Button.tsx`, `components/ui/Chip.tsx`, `components/ui/Panel.tsx`, `components/ui/PageHeader.tsx`, `components/ui/Field.tsx`, `components/ui/Alert.tsx`, `components/ui/Dialog.tsx`, `components/ui/ConfirmDialog.tsx` (shared UI primitives)
+- **Modals, Cookie Banner & Root State Boundaries (`redesign/modals-states`)**:
+  - `components/UnsavedChangesModal.tsx` (navigation guard modal on `Dialog`)
+  - `components/ResumePreviewModal.tsx` (resume preview modal on `Dialog` `size="lg"`)
+  - `components/CookieConsentBanner.tsx` (fixed `z-40` consent card)
+  - `app/not-found.tsx` (root 404 page)
+  - `app/error.tsx` (root client error boundary)
 - **New Application (/new)**:
   - `app/(protected)/new/page.tsx` (split-intake form, model fallback badge, reserved analyzing slot, full-bleed save bar)
   - `lib/utils/navigation.ts` (`resolveBackNavigation` helper for history-aware back navigation)
@@ -517,7 +527,7 @@ The `/settings` view implements a split-rail panel layout:
 - **Danger Zone Inline Flow & Width Caps**:
   - Account deletion is handled entirely inline within the danger panel (no portal modal).
   - The initial delete card and both confirmation step blocks (`deleteStep === 1` and `deleteStep === 2`) are capped at `max-w-[480px]`.
-  - Native `window.confirm` and `alert()` dialogs are retained for key deletion, resume deletion, and local data clearing pending the dedicated modals redesign pass.
+  - Native `window.confirm` and `alert()` dialogs in `SettingsClient.tsx` and `ClearLocalDataButton.tsx` have been replaced on `redesign/modals-states` by `ConfirmDialog` and inline `role="status"` messages (`text-red-700 dark:text-red-400`). (See `docs/decisions.md` for historical context.)
 - **Theme Segmented Control**:
   - Three-option segmented control in order `Light`, `Dark`, `System` styled with `rounded-ledger border border-field-border bg-card` with active segment highlighted via `bg-ink text-paper`.
 - **Loading Skeleton**:
@@ -532,10 +542,38 @@ The `/settings` view implements a split-rail panel layout:
 - **Header = landing/dashboard pattern**: `"w-full border-b border-hairline px-4 sm:px-8 py-3.5"` > `"max-w-7xl mx-auto flex flex-row items-center justify-between gap-2"`; brand on the left (`"flex items-center gap-2.5 min-h-[44px] shrink-0 focus-ink"`, aria-label `"Uppend Home"`, 28px logo `"rounded-sm object-contain"` with priority, wordmark `"text-lg font-semibold tracking-tight text-ink font-label"`); right nav aria-label `"Site"` holds `ThemeToggle` in a 44px wrapper; no Log in / Sign up links.
 - **Back control**: Icon-only `btn-secondary` pattern (aria-label `"Back to home"`, href `"/"`, plain `Link`, not history-aware) in a `"w-full max-w-[680px] mx-auto px-5 sm:px-16 pt-6"` row between header and main.
 - **Main**: `"flex-1 w-full max-w-[680px] mx-auto px-5 sm:px-16 pt-6 sm:pt-8 pb-12"` (about 67 characters per line at 16px).
-- **Footer**: `"border-t border-hairline"` with nav aria-label `"Legal"` (`"max-w-[680px] mx-auto px-5 sm:px-16 pt-4 pb-24 flex flex-wrap items-center gap-x-6"`) holding three links (Terms of Service, Privacy Policy, Home) styled `"link-ink font-label text-xs uppercase tracking-wider inline-flex items-center min-h-[44px]"`. Static links, no current-page marking, no `usePathname`. pb-24 (96px) is clearance for the fixed `CookieConsentBanner`. The full `SiteFooter` is intentionally NOT used on legal pages.
+- **Footer**: `"border-t border-hairline"` with nav aria-label `"Legal"` (`"max-w-[680px] mx-auto px-5 sm:px-16 pt-4 pb-40 sm:pb-44 flex flex-wrap items-center gap-x-6"`) holding three links (Terms of Service, Privacy Policy, Home) styled `"link-ink font-label text-xs uppercase tracking-wider inline-flex items-center min-h-[44px]"`. Static links, no current-page marking, no `usePathname`. `pb-40 sm:pb-44` clears the fixed `CookieConsentBanner` (measured height 138px at 390px and 139px at 768px/1280px, leaving `+22.4px` gap at 390px and `+21.2px` at 768px/1280px; after dismissal, the footer retains the extra blank space). The full `SiteFooter` is intentionally NOT used on legal pages.
 - **Document elements**: Eyebrow `"font-label text-xs uppercase tracking-widest text-muted-ink"`; h1 `"font-display text-4xl sm:text-5xl font-normal leading-[1.1] mt-2 mb-3"`; last-updated `"font-label text-xs tracking-wider text-muted-ink mb-6"`; draft notice wrapper `"border border-field-border bg-card rounded-ledger p-4 mb-6"` with inner p `"text-sm leading-normal text-ink"` (hairline card, NOT yellow); section `"border-t border-hairline py-7"`; h2 `"font-display text-xl sm:text-2xl font-normal mb-2.5"`; body p `"text-base leading-relaxed"`; ul `"list-disc pl-5 space-y-2 marker:text-muted-ink text-base leading-relaxed"` (the ul that follows an introductory paragraph adds `"mt-3"`); li and strong carry no classes; inline external links keep `"link-ink"`.
 - **Order**: Eyebrow, h1, last-updated, notice, sections (the notice moved below the date; its text is unchanged).
 - **Dates are hard-coded strings**: Terms `"September 10, 2026"` (basis: commit ce9b8c8, the rebrand that changed the body text; the later theme commit 88be739 was class-only), Privacy `"October 3, 2026"`. Update a date only when the legal text changes.
 - **Legal copy is frozen**: Any wording change needs explicit owner approval and a date update. Presentational changes are gated by a text-extraction hash of the prerendered `<main>` (tail hash from the first `<section>`, head literals, tag sequence).
 - **Not used on legal pages**: prose, yellow, shadow, gray/zinc utilities, uppercase wordmark.
 - **Mobile and dark frames were not previewed in the Design canvas**: Verify both themes in the device pass.
+
+---
+
+## 20. Dialog, ConfirmDialog, Cookie Banner, and State Pages (IMPLEMENTED on redesign/modals-states)
+
+- **`Dialog` Primitive (`components/ui/Dialog.tsx`)**:
+  - Props: `labelId`, `eyebrow`, `heading?`, `headerAction?`, `children`, `footer?`, `size?: 'sm' | 'lg'` (`'sm'` = `max-w-md`, `'lg'` = `max-w-4xl h-[85vh]`), `visible` (default `true`), `onBackdropClick?`, `className`.
+  - Overlay: `fixed inset-0 z-[100] flex items-center justify-center p-4 bg-scrim transition-opacity duration-200`.
+  - Card: `role="dialog"`, `aria-modal="true"`, `aria-labelledby={labelId}`, `bg-card border border-hairline rounded-ledger w-full flex flex-col`.
+  - Header: `px-5 py-3.5 border-b border-hairline` with eyebrow (`font-label text-xs uppercase tracking-wider text-muted-ink`) and `headerAction`.
+  - Body: `p-5 flex-1 min-h-0` with optional `h3` (`font-display text-xl font-normal text-ink mb-2`).
+  - Footer: `px-5 py-3.5 border-t border-hairline flex flex-wrap justify-end gap-3`.
+  - Portal requirement: Callers must wrap `Dialog` in `createPortal(..., document.body)` because `app/(protected)/template.tsx` applies a CSS `transform` that breaks `position: fixed`.
+- **`ConfirmDialog` (`components/ui/ConfirmDialog.tsx`)**:
+  - Props: `open`, `eyebrow`, `message`, `confirmLabel`, `cancelLabel` (default `"Cancel"`), `destructive`, `onConfirm`, `onCancel`.
+  - Client component using `mounted` SSR guard and `createPortal(..., document.body)`; Esc and backdrop click cancel; Cancel uses `<Button variant="secondary" type="button" autoFocus className="px-4 rounded-ledger">`; message renders in `<p className="text-sm text-muted-ink whitespace-pre-line">{message}</p>`; destructive confirm uses `min-h-[44px] px-4 rounded-ledger bg-red-700 dark:bg-red-800 text-white font-medium hover:opacity-90 transition-opacity focus-ink` (same classes duplicated in `UnsavedChangesModal` `"Leave page"` and the application delete modal).
+- **`UnsavedChangesModal` & `ResumePreviewModal`**:
+  - `UnsavedChangesModal`: built on `Dialog`, eyebrow `"Unsaved changes"`, heading `"Leave this page?"`, `"Stay on page"` (`Button variant="secondary" px-4 rounded-ledger`, autofocus, measured 16px horizontal padding and 44px height) and `"Leave page"` (red destructive button); Esc and backdrop click cancel (owner-approved exceptions).
+  - `ResumePreviewModal`: built on `Dialog` (`size="lg"`), eyebrow `"Resume preview"`, `X` close button (`aria-label="Close resume preview"`, 44px min touch target).
+- **Cookie Consent Banner (`components/CookieConsentBanner.tsx`)**:
+  - `<aside aria-label="Cookie consent" className="fixed inset-x-0 bottom-0 z-40 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:max-w-[560px]">`; inner card `bg-card border-t border-hairline sm:border sm:rounded-ledger pb-[env(safe-area-inset-bottom)]`; eyebrow row `"Essential Cookies Only"`; `"Understood"` (`btn-primary`).
+  - Measured height: 138px at 390px, 139px at 768px and 1280px; right edge equals `viewport width - 16` at `sm` and up.
+- **Root State Boundaries (`app/not-found.tsx`, `app/error.tsx`)**:
+  - `min-h-screen flex flex-col items-center justify-center bg-paper text-ink font-sans px-6 pt-6 pb-40 sm:pb-44` centered `<main>` with `max-w-[480px] bg-card border border-hairline rounded-ledger p-6` card, eyebrow `"Not found"` / `"Error"`, `h1` (`font-display text-2xl font-normal text-ink mt-2`), and `border-t border-hairline` action footer (`min-h-[44px] sm:min-w-[176px]`).
+  - `app/error.tsx` is a `'use client'` boundary that logs `error` via `useEffect`, renders optional `error.digest` as `"Reference: {error.digest}"`, and never renders `error.message`. `app/global-error.tsx` is intentionally not created.
+  - Note: `middleware.ts` redirects unauthenticated unknown URLs to `/login`, so the 404 card is only seen when signed in or on a public route.
+- **Inline Status Errors (Replaced Native `confirm`/`alert`)**:
+  - Replaced all 9 native `confirm(`/`alert(` calls across `DashboardClient.tsx` (1), `SettingsClient.tsx` (5), and `ClearLocalDataButton.tsx` (3); zero `confirm(`/`alert(` calls remain in `app/` or `components/`. Dashboard status-update failure and Settings resume/export errors render inline `<p role="status" className="text-sm text-red-700 dark:text-red-400">`.

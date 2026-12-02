@@ -1,5 +1,37 @@
 # Uppend — Changelog
 
+## [2026-12-01] (Session 35)
+- Implemented: Modals, cookie banner, and state boundaries redesign on branch `redesign/modals-states` (16 code commits on top of `main` at `4995bc7`, NOT merged; owner device pass and production smoke test pending):
+  - `d85a768` feat(ui): add Dialog primitive (`components/ui/Dialog.tsx`)
+  - `218e5a9` feat(modals): restyle UnsavedChangesModal on Dialog primitive (owner-approved exceptions: Esc cancel, backdrop cancel, autofocus on `"Stay on page"`, landed in the restyle commit with no unit tests)
+  - `5179f24` feat(modals): restyle ResumePreviewModal on Dialog primitive (`size="lg"`, 44px `X` close button)
+  - `fc8c748` feat(banner): restyle cookie consent banner (`z-40` card, `"Essential Cookies Only"`, `"Understood"` `.btn-primary`)
+  - `b9fed8f` style(modals): trim trailing whitespace (`CookieConsentBanner.tsx`, `ResumePreviewModal.tsx`)
+  - `5d51b0c` fix(legal): raise footer clearance for cookie banner (`app/(legal)/layout.tsx` `pb-24` to `pb-40 sm:pb-44`)
+  - `7118cc5` feat(states): root not-found (`app/not-found.tsx`)
+  - `133fcc3` feat(states): root error boundary (`app/error.tsx`, client boundary logging error and optional `digest`, never `error.message`; `global-error.tsx` intentionally not created)
+  - `efd79a9` fix(settings): loading skeleton shows six panels (`app/(protected)/settings/loading.tsx`)
+  - `4ce52c1` fix(settings): restore LF line endings in loading skeleton
+  - `8288538` fix(banner): place cookie banner bottom-right (`sm:left-4` to `sm:right-4`)
+  - `fa9023c` fix(modals): add padding to Stay on page button (`px-4 rounded-ledger`)
+  - `085b050` feat(ui): add ConfirmDialog (`components/ui/ConfirmDialog.tsx`)
+  - `c023177` feat(dashboard): inline message instead of status-failure alert (`DashboardClient.tsx` `statusError` `role="status"` line)
+  - `becb827` feat(settings): ConfirmDialog and inline status in SettingsClient (`resumeMessage`, `exportMessage`, `pendingConfirm`)
+  - `70f14d7` feat(settings): ConfirmDialog and inline status in ClearLocalDataButton (replaced 9 native `confirm`/`alert` calls total; 0 remain in `app/` or `components/`; success alert dropped because page reloads)
+  - GitHub issues filed: `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore). Backlog now tracked in GitHub Project 2 (Uppend Roadmap).
+- Verified (agent reports, Windows PowerShell, branch tip `70f14d7`):
+  - `tsc --noEmit` exit 0; `npm test` 11 files / 130 tests passed (vitest `node` environment, no DOM tests for dialog flows); `npm run build` exit 0; `dead-class-scan` 306 verified classes, 0 unexpected, 1 pre-existing unresolved (`STATUS_COLORS[app.status]`); `contrast.mjs` exit 0; ESLint net-zero (5 pre-existing warnings: `DashboardClient.tsx` 3, `SettingsClient.tsx` 1, `ClearLocalDataButton.tsx` 1); `git diff --check main...HEAD` exit 0.
+  - `SettingsClient.tsx` model block (`isBlocked` through `isCurrentlyActiveFallback`, 32 lines) SHA256 matches `main` (`E8A6779E3CC2452051DB576A895F373DAD81E5245E745F10F19B1E24B25946BD`); prelude changed by design (`B033094DB83BDE62F1364D3792A600B05399E333BFF2683859C99542CA5A6CCB` main lines 28–514 to `EBD2066C705782E77741CEE0AF6DF18568BE839F2EA2E1CC7E84B985B67A1EE5` branch lines 29–530).
+  - Legal copy gate: `/terms` and `/privacy` tail hashes equal baselines (`1A9DB50D...B4BF` and `750DFA1F...768E`).
+  - Playwright runtime checks: cookie banner height 138px (390px) / 139px (768px, 1280px), right edge `= viewport width - 16` at `sm` and up, `/terms` & `/privacy` footer signed gap `+22.4px` (390px) / `+21.2px` (768px, 1280px); `/new` `UnsavedChangesModal` buttons 16px horizontal padding / 44px height, autofocus on `"Stay on page"`, Esc closes; temporary `/auth/callback-e2e-err` (500) and `/auth/callback-e2e-nf` (404) cleared cookie banner by 181–212px across light/dark at 390x844 and 1280x800 (temporary routes deleted after check).
+  - Not runtime-tested: `ConfirmDialog` flows and Dashboard failure path (require an authenticated session).
+- Note (process incidents this session):
+  (a) Group 5 report opened with a status sentence and contained a self-correction note; Block 4 was pasted twice, the first copy had a stray `SettingsClient:472` line inside the `ClearLocalDataButton` lines, and the final copy was corrupted by markdown rendering;
+  (b) `efd79a9` rewrote all 41 lines of `app/(protected)/settings/loading.tsx` (CRLF), fixed by `4ce52c1`;
+  (c) Group 6 and Group 7 reports opened with status sentences despite the no-narration rule;
+  (d) Planning-chat errors: Group 7 prompt said eight commits while listing six; one constraint lacked the word "else"; the first prelude `BlockHash` end pattern matched a nested `return` and covered only lines 28 to 162 (`0DCE2C7B...` / `38FA2DFC...`); the first native-confirm default contradicted the owner-approved plan;
+  (e) `UnsavedChangesModal` behavior exceptions landed in the restyle commit (`218e5a9`) without unit tests.
+
 ## [2026-10-31] (Session 34)
 - Implemented: Terms + Privacy redesign on branch `redesign/terms-privacy` (5 code commits plus a docs commit `7f8a4e0` on top of `main` at `483e979`, merged into `main` via `--no-ff` at `1b6d157` and pushed to origin/main):
   - `d036c70` feat(legal): ledger shell, icon-only back and legal footer
