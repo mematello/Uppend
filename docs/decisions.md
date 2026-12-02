@@ -1,14 +1,5 @@
 # Uppend — Decisions Log
 
-## [2026-12-02] handle_new_user search_path pin and trigger recorded (issue #3)
-- Context: `public.handle_new_user()` and its trigger `on_auth_user_created` on `auth.users` existed only in the live Supabase database, were missing from `supabase/migrations/`, and had an unpinned `search_path` flagged by the Supabase advisor.
-- Decision:
-  - Added single migration `supabase/migrations/20261202000000_pin_handle_new_user_search_path.sql` using `CREATE OR REPLACE FUNCTION public.handle_new_user()` with `SET search_path = ''`, leaving the function body (`INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`), owner, and ACL unchanged.
-  - Recorded the trigger via a guarded `DO $do$` block checking `pg_trigger` (`tgname = 'on_auth_user_created'`, `tgrelid = 'auth.users'::regclass`, `NOT tgisinternal`) before running `CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user()`.
-  - Accepted trade-off: ACL still grants `EXECUTE` to `PUBLIC`, `anon`, and `authenticated`; revoking `EXECUTE` is deferred to its own decision after issue #2 and must be verified against `supabase_auth_admin` firing.
-- Reasoning: Using `CREATE OR REPLACE` avoids dropping a live trigger dependency, and the guarded `DO` block is a safe no-op on the live database (where the trigger already exists) while ensuring a fresh database gets the trigger.
-- Verification (owner applied manually in Supabase SQL editor): live `proconfig = search_path=""`, ACL identical (`PUBLIC`, `anon`, `authenticated`, `service_role`, `postgres`), trigger enabled, and synthetic insert into `auth.users` produced `rows=1` in `public.users`, rolled back with `leftover 0`.
-
 ## [2026-10-28] Settings redesign (Session 32) — split-rail layout, in-page navigation, and per-panel saves
 - Context: Redesigning the Settings view (`app/(protected)/settings/`) to align with the warm paper/ink ledger visual language and improve information architecture across Account, Reminders, AI & Keys, Resumes, Data Export, and Danger Zone.
 - Decision:
@@ -892,3 +883,12 @@
 - Method: `BlockHash` from the line matching `^export default function SettingsClient` through the first line matching `^  return \(` inclusive.
 - Measured values: pre-Session 35 `main` (`4995bc7`, lines 28–514) = `B033094DB83BDE62F1364D3792A600B05399E333BFF2683859C99542CA5A6CCB`; `redesign/modals-states` (`70f14d7` / merged `d66716f`, lines 29–530) = `EBD2066C705782E77741CEE0AF6DF18568BE839F2EA2E1CC7E84B985B67A1EE5`.
 - Non-comparability note: This span includes the `return (` line itself and is not comparable by line count to the Session 32 baseline (`486` lines, SHA-256 `be599c916defe9472b4d069a44939c806c737ed754bc9dc3c52a40c482f38c29`), which stopped before `return (`. Future gates compare `main` against the branch using the same patterns.
+
+## [2026-12-02] handle_new_user search_path pin and trigger recorded (issue #3)
+- Context: `public.handle_new_user()` and its trigger `on_auth_user_created` on `auth.users` existed only in the live Supabase database, were missing from `supabase/migrations/`, and had an unpinned `search_path` flagged by the Supabase advisor.
+- Decision:
+  - Added single migration `supabase/migrations/20261202000000_pin_handle_new_user_search_path.sql` using `CREATE OR REPLACE FUNCTION public.handle_new_user()` with `SET search_path = ''`, leaving the function body (`INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`), owner, and ACL unchanged.
+  - Recorded the trigger via a guarded `DO $do$` block checking `pg_trigger` (`tgname = 'on_auth_user_created'`, `tgrelid = 'auth.users'::regclass`, `NOT tgisinternal`) before running `CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user()`.
+  - Accepted trade-off: ACL still grants `EXECUTE` to `PUBLIC`, `anon`, and `authenticated`; revoking `EXECUTE` is deferred to its own decision after issue #2 and must be verified against `supabase_auth_admin` firing.
+- Reasoning: Using `CREATE OR REPLACE` avoids dropping a live trigger dependency, and the guarded `DO` block is a safe no-op on the live database (where the trigger already exists) while ensuring a fresh database gets the trigger.
+- Verification (owner applied manually in Supabase SQL editor): live `proconfig = search_path=""`, ACL identical (`PUBLIC`, `anon`, `authenticated`, `service_role`, `postgres`), trigger enabled, and synthetic insert into `auth.users` produced `rows=1` in `public.users`, rolled back with `leftover 0`.

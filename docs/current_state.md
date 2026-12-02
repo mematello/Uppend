@@ -79,7 +79,7 @@
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
    - Add `metadataBase` to root metadata and create default OG image.
-   - Database security items: Pin `search_path` on 8 public functions and document `handle_new_user` trigger in migrations.
+   - Database security items: Pin `search_path` on the 7 remaining public functions (`handle_new_user` done in Session 36).
 2. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
 
 ## 4. Future plans (not yet scoped)
