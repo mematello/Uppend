@@ -11,7 +11,7 @@ BEGIN
 END;
 $function$;
 
--- Drift fix: the live trigger is missing from migrations. No-op on live, creates it on a fresh DB.
+-- Drift fix: the live trigger was missing from migrations. No-op on live (already exists), creates it on a fresh DB.
 DO $do$
 BEGIN
   IF NOT EXISTS (
