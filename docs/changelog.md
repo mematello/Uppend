@@ -1,6 +1,10 @@
 # Uppend — Changelog
 
 ## [2026-12-02] (Session 36)
+- Fixed (branch `fix/revoke-trigger-function-execute`, merge pending): Revoked `EXECUTE` on trigger functions `handle_new_user()`, `set_updated_at()`, and `protect_free_ai_uses()` from `PUBLIC`, `anon`, and `authenticated`, and explicitly granted `EXECUTE` on `handle_new_user()` to `supabase_auth_admin` in `supabase/migrations/20261202000002_revoke_execute_trigger_functions.sql`.
+- Verified (owner manual apply in Supabase SQL editor): live ACLs verified (`set_updated_at` and `protect_free_ai_uses` = `postgres`, `service_role`; `handle_new_user` = `postgres`, `service_role`, `supabase_auth_admin`); rolled-back dry-run passed (`app_update_rows=1 updated_at_set=true profile_update_rows=1 free_uses=5`); owner verified real production signup with a throwaway email afterwards (PASS).
+
+## [2026-12-02] (Session 36)
 - Fixed (Issue #2): Pinned `search_path = ''` on the remaining 7 public functions (`block_model`, `increment_model_usage`, `decrement_free_ai_uses`, `record_exhaustion_event`, `set_updated_at`, `protect_free_ai_uses`, `redeem_reengagement_token`) in `supabase/migrations/20261202000001_pin_search_path_remaining_functions.sql` (schema-qualifying table names in the 5 table-referencing functions and using `ALTER FUNCTION` on the 2 trigger functions; owners and ACLs unchanged).
 - Verified (owner manual apply in Supabase SQL editor): live `proconfig = search_path=""` for all 7 functions, `prosecdef` and ACLs unchanged; synthetic rollback test output `block1=true block2=false inc=2 exh_noerror=false protect_reverted=5 decrement=4 redeem1=success redeem2=already_used status=snoozed updated_at_set=true`, leftover `users_left=0 usage_left=0`.
 
