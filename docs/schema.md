@@ -173,7 +173,7 @@ All application tables have RLS enabled to isolate tenant data.
   Runs with elevated privileges (SECURITY DEFINER) to consume a single-use action token and update the user's `reengagement_status`.
   - **Privileges (Live DB)**: `EXECUTE` is available to `anon` and `authenticated` (verified live) so the unauthenticated `/api/reengagement` route can call it.
 - **`handle_new_user()` (Trigger)**
-  *(Note: This function exists ONLY in the live database and is missing from `supabase/migrations/`. The trigger attaching it to `auth.users` is UNVERIFIED and not in migrations.)*
+  Defined by migration `20261202000000_pin_handle_new_user_search_path.sql`; trigger `on_auth_user_created` (`AFTER INSERT ON auth.users`, `FOR EACH ROW`, enabled) verified live 2026-12-02; `search_path` pinned to empty string (live `proconfig = search_path=""`); ACL unchanged (`EXECUTE` for `PUBLIC`, `anon`, `authenticated`, `service_role`, `postgres`); live post-apply check: synthetic insert into `auth.users` produced 1 `public.users` row, rolled back, leftover 0.
   `INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`
-  - **Privileges (Live DB)**: `EXECUTE` available to `anon`, `authenticated`, `service_role` (live check 2026-10-09).
-  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, search_path unpinned.
+  - **Privileges (Live DB)**: `EXECUTE` available to `anon`, `authenticated`, `service_role` (live check 2026-10-09; ACL unchanged 2026-12-02).
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned).

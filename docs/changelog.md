@@ -1,5 +1,9 @@
 # Uppend — Changelog
 
+## [2026-12-02] (Session 36)
+- Fixed (Issue #3): Recorded `public.handle_new_user()` and trigger `on_auth_user_created` in `supabase/migrations/20261202000000_pin_handle_new_user_search_path.sql` with `SET search_path = ''` and a guarded `DO $do$` block for fresh DBs (no-op on live).
+- Verified (owner manual apply in Supabase SQL editor): live `proconfig = search_path=""`, ACL unchanged, trigger enabled, synthetic insert into `auth.users` produced 1 `public.users` row, rolled back, leftover 0.
+
 ## [2026-12-01] (Session 35)
 - Implemented: Modals, cookie banner, and state boundaries redesign on branch `redesign/modals-states` (tip `6bcb9ef`, 22 commits on top of `main` at `4995bc7`, merged into `main` via `--no-ff` as `d66716f2926a414f4182b94574a713c0f62a7739` on 2026-12-02 and pushed to `origin/main`):
   - `d85a768` feat(ui): add Dialog primitive (`components/ui/Dialog.tsx`)
