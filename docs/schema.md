@@ -155,6 +155,7 @@ All application tables have RLS enabled to isolate tenant data.
 
 - **`set_updated_at()` & `set_applications_updated_at` (Trigger)**
   Automatically sets `updated_at = NOW()` on the `applications` table before any `UPDATE` operation.
+  - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated` (migration `20261202000002_revoke_execute_trigger_functions.sql`); live ACL verified 2026-12-02: `set_updated_at` and `protect_free_ai_uses` = `postgres`, `service_role`; `handle_new_user` = `postgres`, `service_role`, `supabase_auth_admin` (explicit grant).
   - **Properties**: LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner and ACL unchanged).
 - **`increment_model_usage(p_model_name)` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to upsert and increment the `request_count` for a specific AI model for the current date, avoiding race conditions.
@@ -170,6 +171,7 @@ All application tables have RLS enabled to isolate tenant data.
   - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
 - **`protect_free_ai_uses()` & `trg_protect_free_ai_uses` (Trigger)**
   Reverts any updates to `free_ai_uses_remaining` on the `profiles` table unless performed by the `service_role`.
+  - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated` (migration `20261202000002_revoke_execute_trigger_functions.sql`); live ACL verified 2026-12-02: `set_updated_at` and `protect_free_ai_uses` = `postgres`, `service_role`; `handle_new_user` = `postgres`, `service_role`, `supabase_auth_admin` (explicit grant).
   - **Properties**: LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner and ACL unchanged).
 - **`record_exhaustion_event()` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to record an exhaustion event, purge events older than 48 hours, and utilize a `FOR UPDATE` lock on `system_alerts_state` to prevent concurrent alerts. Returns a `boolean` if the alert should fire (>= 3 events in a 1-hour rolling window).
@@ -182,5 +184,5 @@ All application tables have RLS enabled to isolate tenant data.
 - **`handle_new_user()` (Trigger)**
   Defined by migration `20261202000000_pin_handle_new_user_search_path.sql`; trigger `on_auth_user_created` (`AFTER INSERT ON auth.users`, `FOR EACH ROW`, enabled) verified live 2026-12-02; `search_path` pinned to empty string (live `proconfig = search_path=""`); ACL unchanged (`EXECUTE` for `PUBLIC`, `anon`, `authenticated`, `service_role`, `postgres`); live post-apply check: synthetic insert into `auth.users` produced 1 `public.users` row, rolled back, leftover 0.
   `INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`
-  - **Privileges (Live DB)**: `EXECUTE` available to `anon`, `authenticated`, `service_role` (live check 2026-10-09; ACL unchanged 2026-12-02).
+  - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated` (migration `20261202000002_revoke_execute_trigger_functions.sql`); live ACL verified 2026-12-02: `set_updated_at` and `protect_free_ai_uses` = `postgres`, `service_role`; `handle_new_user` = `postgres`, `service_role`, `supabase_auth_admin` (explicit grant).
   - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned).

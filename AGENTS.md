@@ -18,6 +18,7 @@ Uppend is an AI-powered job application tracker built as a public multi-tenant S
 - **No Merge or Push Without Approval**: Never merge into main or push to any remote without explicit prior approval, even when tests pass. Present the diff and test output first.
 - **No Local History Rewrites After Review**: Don't reset, amend, or rebase commits that have already been shown for review. Add follow-up commits instead.
 - **No Git History Rewrites**: Never perform git rebase, git commit --amend on pushed or unpushed commits, squash-merges that erase commit history, or force-pushes, without explicit prior approval — even to remove commits related to a mistake or incident. Incidents should be documented (via a normal revert or follow-up commit) not erased from history. Fixes go in new commits.
+- **Issue Closure**: Close a GitHub issue only after the owner confirms merge, push and any applied migration. Close with `gh issue close N --repo mematello/Uppend --comment` citing the merge hash, verify with `gh issue view`, set project Status to Done. Never close on code or commits alone; if `gh` is unavailable, print the exact commands.
 
 ## Workflow
 - Always produce an implementation plan before writing code, for review and approval. No direct-to-code changes on non-trivial tasks.

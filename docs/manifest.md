@@ -6,15 +6,15 @@ This manifest tracks the repository's documentation files (the memory layer), th
 | File Path | Purpose | Rough Token Size | Last Updated |
 | :--- | :--- | :--- | :--- |
 | `README.md` | Main project entry point and setup instructions. | ~2,959 | 2026-10-04 (Session 24) |
-| `AGENTS.md` | System prompt rules and constraints for AI agents. | ~946 | 2026-10-23 (Session 29 close) |
-| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~7,019 | 2026-12-02 (Session 36) |
+| `AGENTS.md` | System prompt rules and constraints for AI agents. | ~1,025 | 2026-12-03 (Session 36) |
+| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~7,219 | 2026-12-02 (Session 36) |
 | `docs/manifest.md` | This file; index and token budget of all documentation. | ~514 | 2026-12-02 (Session 36) |
 | `docs/project_overview.md` | High-level summary of the product and its goals. | ~355 | 2026-08-25 |
 | `docs/architecture.md` | System architecture, tech stack, and core patterns. | ~3,411 | 2026-12-01 (Session 35) |
 | `docs/design.md` | Single source of truth for Uppend's visual language and tokens. | ~16,988 | 2026-12-01 (Session 35) |
-| `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~2,915 | 2026-12-02 (Session 36) |
-| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~17,940 | 2026-12-02 (Session 36) |
-| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~30,153 | 2026-12-02 (Session 36) |
+| `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~3,138 | 2026-12-02 (Session 36) |
+| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~18,144 | 2026-12-02 (Session 36) |
+| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~30,436 | 2026-12-02 (Session 36) |
 | `docs/prompts.md` | AI extraction and matching prompt templates. | ~981 | 2026-08-19 |
 | `docs/archive/sessions/2026-08-19-context_handoff.md` | Archived context from previous sessions. | ~270 | 2026-08-19 |
 
