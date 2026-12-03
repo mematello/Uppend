@@ -1,6 +1,10 @@
 # Uppend — Changelog
 
 ## [2026-12-02] (Session 36)
+- Fixed (Issue #2): Pinned `search_path = ''` on the remaining 7 public functions (`block_model`, `increment_model_usage`, `decrement_free_ai_uses`, `record_exhaustion_event`, `set_updated_at`, `protect_free_ai_uses`, `redeem_reengagement_token`) in `supabase/migrations/20261202000001_pin_search_path_remaining_functions.sql` (schema-qualifying table names in the 5 table-referencing functions and using `ALTER FUNCTION` on the 2 trigger functions; owners and ACLs unchanged).
+- Verified (owner manual apply in Supabase SQL editor): live `proconfig = search_path=""` for all 7 functions, `prosecdef` and ACLs unchanged; synthetic rollback test output `block1=true block2=false inc=2 exh_noerror=false protect_reverted=5 decrement=4 redeem1=success redeem2=already_used status=snoozed updated_at_set=true`, leftover `users_left=0 usage_left=0`.
+
+## [2026-12-02] (Session 36)
 - Fixed (Issue #3): Recorded `public.handle_new_user()` and trigger `on_auth_user_created` in `supabase/migrations/20261202000000_pin_handle_new_user_search_path.sql` with `SET search_path = ''` and a guarded `DO $do$` block for fresh DBs (no-op on live).
 - Verified (owner manual apply in Supabase SQL editor): live `proconfig = search_path=""`, ACL unchanged, trigger enabled, synthetic insert into `auth.users` produced 1 `public.users` row, rolled back, leftover 0.
 

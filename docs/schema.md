@@ -155,23 +155,30 @@ All application tables have RLS enabled to isolate tenant data.
 
 - **`set_updated_at()` & `set_applications_updated_at` (Trigger)**
   Automatically sets `updated_at = NOW()` on the `applications` table before any `UPDATE` operation.
+  - **Properties**: LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner and ACL unchanged).
 - **`increment_model_usage(p_model_name)` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to upsert and increment the `request_count` for a specific AI model for the current date, avoiding race conditions.
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
 - **`block_model(p_model_name, p_blocked_until)` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to upsert and update the `blocked_until` timestamp when a model hits a 429 Quota Exceeded error or is deprecated. Now returns a `boolean` indicating if the block was successfully/newly applied.
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
 - **`decrement_free_ai_uses(p_user_id)` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to atomically decrement `free_ai_uses_remaining` in the `profiles` table. Raises a `FREE_LIMIT_EXHAUSTED` exception if the user has 0 uses remaining to prevent negative balance race conditions.
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
-- **`protect_free_ai_uses` (Trigger)**
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
+- **`protect_free_ai_uses()` & `trg_protect_free_ai_uses` (Trigger)**
   Reverts any updates to `free_ai_uses_remaining` on the `profiles` table unless performed by the `service_role`.
+  - **Properties**: LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner and ACL unchanged).
 - **`record_exhaustion_event()` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to record an exhaustion event, purge events older than 48 hours, and utilize a `FOR UPDATE` lock on `system_alerts_state` to prevent concurrent alerts. Returns a `boolean` if the alert should fire (>= 3 events in a 1-hour rolling window).
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
 - **`redeem_reengagement_token(p_token, p_action)` (RPC)**
   Runs with elevated privileges (SECURITY DEFINER) to consume a single-use action token and update the user's `reengagement_status`.
   - **Privileges (Live DB)**: `EXECUTE` is available to `anon` and `authenticated` (verified live) so the unauthenticated `/api/reengagement` route can call it.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
 - **`handle_new_user()` (Trigger)**
   Defined by migration `20261202000000_pin_handle_new_user_search_path.sql`; trigger `on_auth_user_created` (`AFTER INSERT ON auth.users`, `FOR EACH ROW`, enabled) verified live 2026-12-02; `search_path` pinned to empty string (live `proconfig = search_path=""`); ACL unchanged (`EXECUTE` for `PUBLIC`, `anon`, `authenticated`, `service_role`, `postgres`); live post-apply check: synthetic insert into `auth.users` produced 1 `public.users` row, rolled back, leftover 0.
   `INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`
