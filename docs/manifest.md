@@ -12,9 +12,9 @@ This manifest tracks the repository's documentation files (the memory layer), th
 | `docs/project_overview.md` | High-level summary of the product and its goals. | ~355 | 2026-08-25 |
 | `docs/architecture.md` | System architecture, tech stack, and core patterns. | ~3,411 | 2026-12-01 (Session 35) |
 | `docs/design.md` | Single source of truth for Uppend's visual language and tokens. | ~16,988 | 2026-12-01 (Session 35) |
-| `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~3,138 | 2026-12-02 (Session 36) |
+| `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~3,062 | 2026-12-03 (Session 36) |
 | `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~18,144 | 2026-12-02 (Session 36) |
-| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~30,436 | 2026-12-02 (Session 36) |
+| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~30,487 | 2026-12-03 (Session 36) |
 | `docs/prompts.md` | AI extraction and matching prompt templates. | ~981 | 2026-08-19 |
 | `docs/archive/sessions/2026-08-19-context_handoff.md` | Archived context from previous sessions. | ~270 | 2026-08-19 |
 
