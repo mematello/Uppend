@@ -23,6 +23,9 @@ User profile data, linked to authentication.
 - `daily_goal` (INT, NOT NULL, Default `5`, CHECK `daily_goal > 0`)
 - `daily_summary_enabled` (BOOLEAN, NOT NULL, Default `FALSE`)
 - `daily_summary_last_sent_date` (DATE, nullable)
+- `reengagement_status` (`reengagement_status` enum `'active','paused_found_job','snoozed'`, NOT NULL, Default `'active'`)
+- `reengagement_snoozed_until` (TIMESTAMPTZ, nullable)
+- `reengagement_last_sent_date` (DATE, nullable)
 
 ### `applications`
 Core entity for tracking job applications.
@@ -126,6 +129,7 @@ Identifies users eligible for a re-engagement email based on inactivity.
 ## Enums
 - **`application_status`**: `'draft', 'applied', 'screening', 'interview', 'offer', 'rejected', 'withdrawn', 'ghosted'`
 - **`application_priority`**: `'low', 'medium', 'high'`
+- **`reengagement_status`**: `'active', 'paused_found_job', 'snoozed'`
 
 ---
 
