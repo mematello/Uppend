@@ -23,6 +23,9 @@ User profile data, linked to authentication.
 - `daily_goal` (INT, NOT NULL, Default `5`, CHECK `daily_goal > 0`)
 - `daily_summary_enabled` (BOOLEAN, NOT NULL, Default `FALSE`)
 - `daily_summary_last_sent_date` (DATE, nullable)
+- `reengagement_status` (`reengagement_status` enum `'active','paused_found_job','snoozed'`, NOT NULL, Default `'active'`)
+- `reengagement_snoozed_until` (TIMESTAMPTZ, nullable)
+- `reengagement_last_sent_date` (DATE, nullable)
 
 ### `applications`
 Core entity for tracking job applications.
@@ -114,6 +117,7 @@ Tokens for re-engagement email actions (e.g., snooze, found_job).
 - `action_type` (TEXT, `NOT NULL`, verified via `20260920212200_reengagement_feature.sql:11`)
 - `expires_at` (TIMESTAMPTZ, `NOT NULL`, verified via `20260920212200_reengagement_feature.sql:12`)
 - `consumed_at` (TIMESTAMPTZ, verified via `20260920212200_reengagement_feature.sql:13`)
+- **Privileges (Live DB)**: Client roles revoked by migration `20261204000000` (applied by owner 2026-12-04); ACL verified: `postgres` and `service_role` only (the extra `MAINTAIN` entry appears in the ACL listing); `has_table_privilege` false for `anon` and `authenticated`; RLS enabled, no policies.
 
 ### `v_reengagement_candidates` (View)
 Identifies users eligible for a re-engagement email based on inactivity.
@@ -126,6 +130,7 @@ Identifies users eligible for a re-engagement email based on inactivity.
 ## Enums
 - **`application_status`**: `'draft', 'applied', 'screening', 'interview', 'offer', 'rejected', 'withdrawn', 'ghosted'`
 - **`application_priority`**: `'low', 'medium', 'high'`
+- **`reengagement_status`**: `'active', 'paused_found_job', 'snoozed'`
 
 ---
 

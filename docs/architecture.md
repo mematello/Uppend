@@ -15,6 +15,8 @@ app/
     cron/reminders/     → Scheduled follow-up email job (triggered via external cron-job.org)
     account/delete/     → Account deletion and storage cleanup
     applications/migrate/ → Endpoint for migrating local applications to Supabase
+    reengagement/       → Unauthenticated no-login action-link redeem route calling redeem_reengagement_token via the standard client
+    resumes/            → Resume upload and PDF/DOCX text extraction
 components/
   landing/              → Modular marketing landing page sections (LandingHeader, LandingHero, FlowDemo, DemoPanels, HowItWorks, PrivacyNotice, SiteFooter, OriginStory, landing.module.css)
   settings/             → Shared settings layout primitives (SettingsLayout.tsx: SettingsSection, SettingsGroup, SettingsRow, SettingsFooter, SettingsSaveButton)
