@@ -117,6 +117,7 @@ Tokens for re-engagement email actions (e.g., snooze, found_job).
 - `action_type` (TEXT, `NOT NULL`, verified via `20260920212200_reengagement_feature.sql:11`)
 - `expires_at` (TIMESTAMPTZ, `NOT NULL`, verified via `20260920212200_reengagement_feature.sql:12`)
 - `consumed_at` (TIMESTAMPTZ, verified via `20260920212200_reengagement_feature.sql:13`)
+- **Privileges (Live DB)**: Client roles revoked by migration `20261204000000` (applied by owner 2026-12-04); ACL verified: `postgres` and `service_role` only (the extra `MAINTAIN` entry appears in the ACL listing); `has_table_privilege` false for `anon` and `authenticated`; RLS enabled, no policies.
 
 ### `v_reengagement_candidates` (View)
 Identifies users eligible for a re-engagement email based on inactivity.

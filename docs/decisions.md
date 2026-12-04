@@ -916,3 +916,15 @@
 - Decision (owner approved defaults): M1 migration REVOKE ALL on action_tokens from PUBLIC, anon, authenticated (owner applied manually on 2026-12-04; verified); R1 add /api/reengagement to isPublicRoute; R2/R3 validate token as UUID and action against an allowlist, GET renders a confirm page and never calls the RPC, POST redeems. R1 and R3 ship together. RPC body unchanged; RPC EXECUTE grant to PUBLIC/anon/authenticated stays by design.
 - Accepted/out of scope: no rate limiting (122-bit tokens, 7-day expiry; Vercel WAF settings not visible in the repo); no token cleanup (15 rows, cascade on user delete; backlog); other tables' grants go to #15 and #23.
 - Schema change: privilege change only on action_tokens, applied manually by owner.
+
+## [2026-12-04] Re-engagement link flow implementation (issue #4, Session 37)
+- Context: Implementation of the Session 37 plan on branch `fix/reengagement-link-flow` (`63343c8`, `e2a631c`, `27bd3ca`, `1536671`).
+- Decision:
+  - `GET /api/reengagement` is read-only (renders a confirm form) and `POST /api/reengagement` redeems the token, because mail scanners and link prefetch can fetch `GET` links.
+  - Params are validated before the RPC (`token` as UUID, `action` against `'found_job' | 'still_looking' | 'snooze'`), with `token` lowercased; invalid params return 400 with the existing `"Expired"` / `"This link has expired or is invalid."` copy (no distinction between bad UUID and unknown token).
+  - Security headers (`Content-Type: text/html; charset=utf-8`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Content-Security-Policy: frame-ancestors 'none'`) are set on every response.
+  - `middleware.ts` adds `/api/reengagement` to `isPublicRoute` as an exact match (no `startsWith`), so `/api/reengagementx` and `/api/reengagement/x` stay 401.
+  - Email links in `app/api/cron/reminders/route.ts` and the `redeem_reengagement_token` RPC body are unchanged; the RPC `EXECUTE` grant to `PUBLIC`/`anon`/`authenticated` stays by design.
+  - Client-role table privileges on `public.action_tokens` are revoked (`service_role` and `postgres` keep all; redemption runs as `SECURITY DEFINER`).
+- Accepted trade-offs: No rate limiting, no token cleanup, no CSRF token on the `POST` (the confirm click requires possession of the token, and the action is low impact); other tables' grants remain under `#15` and `#23`.
+- Rollback: Revert the merge and re-grant on `action_tokens` using the commented rollback line in `supabase/migrations/20261204000000_revoke_action_tokens_client_privileges.sql`.
