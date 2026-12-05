@@ -928,3 +928,22 @@
   - Client-role table privileges on `public.action_tokens` are revoked (`service_role` and `postgres` keep all; redemption runs as `SECURITY DEFINER`).
 - Accepted trade-offs: No rate limiting, no token cleanup, no CSRF token on the `POST` (the confirm click requires possession of the token, and the action is low impact); other tables' grants remain under `#15` and `#23`.
 - Rollback: Revert the merge and re-grant on `action_tokens` using the commented rollback line in `supabase/migrations/20261204000000_revoke_action_tokens_client_privileges.sql`.
+
+## [2026-12-05] Client table grants and default privileges (issues #15, #23)
+- Context: `anon` and `authenticated` held `ALL` table privileges on 9 public tables (`applications`, `profiles`, `resumes`, `user_api_keys`, `ai_model_usage`, `interview_stages`, `users`, `system_events`, `system_alerts_state`), and `postgres` default privileges in `public` granted `ALL` on new tables/sequences and `EXECUTE` on new functions to `anon`/`authenticated`. Meanwhile, `docs/schema.md` and `docs/architecture.md` described `system_events`, `system_alerts_state`, and `action_tokens` as having "deny-all policies" when they actually have RLS enabled with no policies.
+- Decision:
+  - **M1 (`supabase/migrations/20261205000000_revoke_client_table_grants.sql`)**: `REVOKE ALL` on the 9 public tables from `anon, authenticated`, then `GRANT SELECT, INSERT, UPDATE, DELETE` on `applications`, `resumes`, `user_api_keys` to `authenticated`; `GRANT SELECT, INSERT, UPDATE` on `profiles` to `authenticated`; `GRANT SELECT` on `ai_model_usage`, `interview_stages` to `authenticated`; nothing to `anon` or on `users`, `system_events`, `system_alerts_state`.
+  - **M2 (`supabase/migrations/20261205000001_revoke_default_privileges_postgres.sql`)**: `ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES | SEQUENCES | FUNCTIONS FROM anon, authenticated`.
+  - **M3 (Option B — docs fix instead of policies)**: Updated `docs/schema.md` and `docs/architecture.md` to accurately document RLS-enabled-with-no-policy (rather than adding redundant deny-all policies) and added the `Grants on New Objects` standing rule to `AGENTS.md`.
+- Accepted trade-offs:
+  - `supabase_admin` default ACLs in `public` still grant `ALL` on tables/sequences and `EXECUTE` on functions to `anon`/`authenticated`; `ALTER DEFAULT PRIVILEGES` returned `42501 permission denied` from the SQL editor and is accepted (only Supabase-internal tooling creates objects as `supabase_admin`).
+  - `authenticated` `SELECT` on `ai_model_usage` is unused by the app (Session 38 read-only call inventory confirmed `ai_model_usage` is read by service-role code only) and is kept to match the existing policy.
+  - No deny-all policies added on `users`, `interview_stages`, `system_events`, `system_alerts_state`, `action_tokens` (RLS on with no policy + revoked grants already blocks client access).
+  - `{public}`-role RLS policies remain inert where underlying table grants are revoked.
+  - Dropping dormant `interview_stages` (`0 rows`, owner query 2026-12-05) is deferred to `#13`.
+- Verification:
+  - Owner-run live queries (2026-12-05): verified `anon` has no privileges on any public table/view; `authenticated` matches the matrix above; `service_role` unchanged; RLS enabled (not forced) on all 10 public tables; policies only on `ai_model_usage`, `applications`, `profiles`, `resumes`, `user_api_keys`; no column ACLs or public sequences; `interview_stages` has 0 rows; `postgres` default ACLs in `public` no longer grant to `anon`/`authenticated`.
+  - Session 38 read-only call inventory: confirmed no browser or `anon` table call touches `ai_model_usage` or `interview_stages`, and `lib/ai/byok.ts` uses the cookie client (`app/api/extract/route.ts:62,91`; `app/api/match/route.ts:68` UNVERIFIED in that step's blocks, only `supabase` binding is `:28`).
+  - M1 was applied before the migration file was saved and without a rolled-back test; the file was reconciled afterwards against live-state queries (owner-reported SQL identical).
+  - Smoke test: local build on `localhost:3000` against the live database with a throwaway user, owner-reported pass, itemised checklist not recorded (UNVERIFIED); production deployment not exercised (app code unchanged).
+- Rollback: `GRANT ALL` on the 9 tables to `anon, authenticated`; matching `ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES | SEQUENCES | FUNCTIONS TO anon, authenticated`.
