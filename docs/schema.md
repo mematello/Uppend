@@ -68,7 +68,7 @@ Tracks specific rounds of interviews for an application.
 - `stage_name` (TEXT, NOT NULL)
 - `stage_date` (TIMESTAMPTZ, nullable)
 - `notes` (TEXT, nullable)
-- **Note**: Read-only by the settings export; no writer found in app/ or lib/, row count UNVERIFIED.
+- **Note**: Read-only by the settings export; no writer found in app/ or lib/, 0 rows (owner query 2026-12-05).
 
 ### `resumes`
 Stores references to physical PDF/DOCX resumes uploaded by the user.
@@ -151,8 +151,23 @@ All application tables have RLS enabled to isolate tenant data.
   - View/Upload/Update/Delete files where the first segment of the storage folder path exactly matches `auth.uid()`.
 - **`ai_model_usage`**:
   - SELECT access granted to all authenticated users (so the frontend can render which models are available). Inserts/Updates are isolated server-side via Security Definer RPC functions.
-- **`system_events` & `system_alerts_state` & `action_tokens`**:
-  - Full Deny-All access; explicitly isolated to server-side/service-role access via RPCs.
+- **`users`, `interview_stages`, `system_events`, `system_alerts_state`, `action_tokens`**:
+  - RLS enabled (not forced) with NO policy (not deny-all policies). `users`, `system_events`, `system_alerts_state`, and `action_tokens` have no client grants (`anon` or `authenticated`); `interview_stages` has `authenticated` `SELECT` only.
+
+---
+
+## Client Privileges (Live DB)
+Owner-verified via live queries on 2026-12-05 after manual application of `20261205000000_revoke_client_table_grants.sql` and `20261205000001_revoke_default_privileges_postgres.sql`:
+- **`anon`**: No privileges on any public table or view.
+- **`authenticated`**:
+  - `applications`, `resumes`, `user_api_keys`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`
+  - `profiles`: `SELECT`, `INSERT`, `UPDATE`
+  - `ai_model_usage`, `interview_stages`: `SELECT` only (Session 38 read-only call inventory: `ai_model_usage` is read by service-role code only; the `authenticated` `SELECT` grant is unused by the app and kept to match the existing policy)
+  - `users`, `system_events`, `system_alerts_state`, `action_tokens`, `v_reengagement_candidates`: none
+- **`service_role`**: Unchanged.
+- **RLS & Policies**: RLS is enabled (not forced) on all 10 public tables. Policies exist only on `ai_model_usage`, `applications`, `profiles`, `resumes`, and `user_api_keys`. `users`, `interview_stages`, `system_events`, `system_alerts_state`, and `action_tokens` have RLS enabled and no policies.
+- **Column ACLs & Public Sequences**: None (owner queries returned no rows).
+- **Default ACLs (`public` schema)**: `postgres` default ACLs in `public` no longer grant to `anon` or `authenticated` (`20261205000001`). `supabase_admin` default ACLs in `public` still grant `ALL` on tables/sequences and `EXECUTE` on functions to `anon`/`authenticated`; `ALTER DEFAULT PRIVILEGES` returned `42501 permission denied` and is accepted (only Supabase-internal tooling creates objects as `supabase_admin`).
 
 ---
 
