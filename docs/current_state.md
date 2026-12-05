@@ -74,7 +74,6 @@
 - **`redeem_reengagement_token` intentionally public for `/api/reengagement`; `postgres` default privileges in `public` revoked by `20261205000001` (`supabase_admin` defaults remain, accepted); `#15` pending merge**.
 - **`redeem_reengagement_token` validation review**: Needs review of expiry, single-use, and action validation.
 - **Leaked password protection / password signups check**: Check whether password signups are enabled in Supabase Auth settings.
-- **`interview_stages` dormant table**: Decide whether to drop in a migration.
 - **Re-engagement migration apply date**: Exact date migration was run on the live DB is unrecorded.
 - **Default-privileges policy**: `postgres` default ACLs in `public` revoked by `20261205000001`; `supabase_admin` defaults accepted (`42501`); `AGENTS.md` updated with `Grants on New Objects` rule.
 - **Google model deprecation / availability**: gemini-3.5-flash deprecation notice needs confirmation against current Google docs.
