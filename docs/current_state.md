@@ -2,7 +2,7 @@
 
 *This file is the single source of truth for "what's true right now." It is rewritten in place at the close of every session — not appended to. Resolved items are removed here and folded into changelog.md / decisions.md instead. See architecture.md / decisions.md / schema.md / changelog.md for anything not called out below as recently changed.*
 
-*Last updated: 2026-12-05 (Session 38)*
+*Last updated: 2026-12-06 (Session 39)*
 
 ## 1. Confirmed working / shipped (Main branch)
 - **Client table grants & `postgres` default privileges revoke (issues #15, #23, branch `chore/revoke-client-table-grants`, merge e537003, pushed to origin/main, closed by owner)**: Migrations `20261205000000_revoke_client_table_grants.sql` and `20261205000001_revoke_default_privileges_postgres.sql` (applied live by owner 2026-12-05). Owner-verified live queries: `anon` has no privileges on any public table or view; `authenticated` has `SELECT`/`INSERT`/`UPDATE`/`DELETE` on `applications`, `resumes`, `user_api_keys`, `SELECT`/`INSERT`/`UPDATE` on `profiles`, `SELECT` only on `ai_model_usage` and `interview_stages`, and none on `users`, `system_events`, `system_alerts_state`, `action_tokens`, `v_reengagement_candidates`; `service_role` unchanged; `postgres` default ACLs in `public` no longer grant to `anon`/`authenticated`. Session 38 read-only call inventory confirmed no browser/anon call touches `ai_model_usage` or `interview_stages` (`byok.ts` uses cookie client). Docs updated (`schema.md`, `architecture.md`, `AGENTS.md`, `decisions.md`, `current_state.md`, `changelog.md`, `manifest.md`). Smoke test: local build on `localhost:3000` against live DB with throwaway user, owner-reported pass, itemised checklist not recorded (UNVERIFIED); production deployment not exercised (app code unchanged).
@@ -29,7 +29,7 @@
 ## 2. Open / blocking
 - **`anon`/`authenticated` held `ALL` privileges on 9 public tables**: revoked by `20261205000000_revoke_client_table_grants.sql` (owner-applied 2026-12-05, verified); `#23` closed by owner (merge e537003, pushed to origin/main).
 - **`supabase_admin` default ACLs in `public` still grant `ALL` on tables/sequences and `EXECUTE` on functions to `anon`/`authenticated`**: `ALTER DEFAULT PRIVILEGES` returned `42501 permission denied` from the SQL editor; accepted (only Supabase-internal tooling creates objects as `supabase_admin`).
-- **`#13` `interview_stages` dormant table (`0 rows`, owner query 2026-12-05)**: drop deferred to `#13`.
+- **`#13` `interview_stages` drop**: embed removed in `d720543`; migration `20261206000000_drop_interview_stages.sql` saved, pending apply (run only after merge, push and Vercel deploy).
 - **Session 38 smoke test on `localhost:3000` against live DB with throwaway user**: owner-reported pass, itemised checklist not recorded (UNVERIFIED).
 - **Working-tree CRLF hazard**: repo-local `core.autocrlf=false` and some files are `i/lf w/crlf` (`tests/models-route.test.ts`, `docs/prompts.md`, previously `middleware.ts`); editing them with a tool commits CRLF. Check `git ls-files --eol` after staging.
 - **Smoke-test and device-pass checklists were never itemised (UNVERIFIED)**: Owner reports Sessions 28–35 device passes and production smoke tests complete, without itemised checklists.
