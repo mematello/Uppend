@@ -26,7 +26,7 @@ export default async function SettingsPage() {
   // Fetch applications for CSV export
   const { data: applications, error: appError } = await supabase
     .from('applications')
-    .select('*, interview_stages(*)')
+    .select('*')
     .eq('user_id', user.id);
 
   if (appError) {

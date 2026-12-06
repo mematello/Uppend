@@ -394,24 +394,6 @@ export default function SettingsClient({
         processed[field] = val !== null && val !== undefined ? val : "";
       });
 
-      type AppWithStages = Application & { interview_stages?: { stage_name: string; stage_date: string }[] };
-      const stages = (app as AppWithStages).interview_stages || [];
-      if (stages.length > 0) {
-        const sortedStages = [...stages].sort((a, b) => {
-          const dateA = a.stage_date ? new Date(a.stage_date).getTime() : 0;
-          const dateB = b.stage_date ? new Date(b.stage_date).getTime() : 0;
-          return dateA - dateB;
-        });
-        
-        const stagesString = sortedStages.map(s => {
-          const dateStr = s.stage_date ? new Date(s.stage_date).toLocaleDateString() : 'No date';
-          return `${s.stage_name} (${dateStr})`;
-        }).join(' | ');
-        
-        processed['all_interview_stages'] = stagesString;
-      } else {
-        processed['all_interview_stages'] = "";
-      }
 
       if (format === 'json') {
         processed['raw_jd'] = app.raw_jd || "";

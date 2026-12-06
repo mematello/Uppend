@@ -947,3 +947,12 @@
   - M1 was applied before the migration file was saved and without a rolled-back test; the file was reconciled afterwards against live-state queries (owner-reported SQL identical).
   - Smoke test: local build on `localhost:3000` against the live database with a throwaway user, owner-reported pass, itemised checklist not recorded (UNVERIFIED); production deployment not exercised (app code unchanged).
 - Rollback: `GRANT ALL` on the 9 tables to `anon, authenticated`; matching `ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES | SEQUENCES | FUNCTIONS TO anon, authenticated`.
+
+## [2026-12-06] interview_stages dropped (issue #13)
+- Context: `public.interview_stages` has 0 rows (owner query); RLS is enabled with no policy, so the settings export embed returned empty; no app writer exists, and there is no incoming FK, view, function, or trigger referencing it (owner query 2026-12-06).
+- Decision: Option A — remove the `interview_stages(*)` embed in `app/(protected)/settings/page.tsx` and the `all_interview_stages` flattening in `app/(protected)/settings/SettingsClient.tsx` `handleExportData` (commit `d720543`), then drop the table via `supabase/migrations/20261206000000_drop_interview_stages.sql` (non-empty guard, no `CASCADE`; migration pending apply).
+- Consequence: The `all_interview_stages` export column is removed from CSV/JSON/XLSX; it was always empty. This amends the `2026-08-19` Data Export Formatting entry, which is not edited.
+- Grant state after (once applied; migration pending apply): relation gone, no ACL, nothing for `anon` or `authenticated`; no new object, no new grants; the remaining 9 public tables' ACLs unchanged.
+- Ordering: Code deploys before the SQL runs.
+- Accepted/out of scope: `README.md` row and `docs/schema.md` / `docs/architecture.md` counts updated in a follow-up after apply; a future multi-round interview feature needs a new table under the `Grants on New Objects` rule.
+- Rollback: Recreate the table per `supabase/migrations/0001_init.sql` lines 52–58 with RLS enabled, `REVOKE ALL` from `anon, authenticated`, `GRANT SELECT` to `authenticated`, then revert the merge.
