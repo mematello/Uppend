@@ -160,7 +160,6 @@ sequenceDiagram
 | :--- | :--- |
 | `profiles` | Per-user settings, including preferred AI model |
 | `applications` | Core job application records — extracted fields, AI fit scores, pipeline status |
-| `interview_stages` | Timestamped stages/notes tied to a specific application |
 | `resumes` | Uploaded resume metadata + extracted text (files live in Supabase Storage) |
 | `ai_model_usage` | Tracks daily request counts and temporary blocks per Gemini model |
 | `user_api_keys` | Encrypted user-provided API keys for BYOK |

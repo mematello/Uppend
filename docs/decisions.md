@@ -956,3 +956,7 @@
 - Ordering: Code deploys before the SQL runs.
 - Accepted/out of scope: `README.md` row and `docs/schema.md` / `docs/architecture.md` counts updated in a follow-up after apply; a future multi-round interview feature needs a new table under the `Grants on New Objects` rule.
 - Rollback: Recreate the table per `supabase/migrations/0001_init.sql` lines 52–58 with RLS enabled, `REVOKE ALL` from `anon, authenticated`, `GRANT SELECT` to `authenticated`, then revert the merge.
+
+## [2026-12-06] interview_stages drop applied (issue #13)
+- Apply: `supabase/migrations/20261206000000_drop_interview_stages.sql` applied by owner via the Supabase SQL editor on 2026-12-06 after merge `2aec675` and deploy.
+- Verification (owner-run live queries, 2026-12-06): before apply `rows_now=0`, relation present, 10 base tables in `public`; after apply `to_regclass` `null`, 9 base tables; privilege matrix for the remaining 9 tables identical to the 2026-12-05 matrix (`anon` none; `authenticated` CRUD on `applications`, `resumes`, `user_api_keys`; `SELECT`/`INSERT`/`UPDATE` on `profiles`; `SELECT` on `ai_model_usage`; none on `users`, `system_events`, `system_alerts_state`, `action_tokens`; `v_reengagement_candidates` was not part of the matrix query). Production export check on a synthetic throwaway user after deploy: CSV, JSON, and XLSX downloaded with no `all_interview_stages` column (owner-reported with pasted exports).
