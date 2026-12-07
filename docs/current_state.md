@@ -83,7 +83,7 @@
 - **Provider timeout duration**: 45s timeout is unmeasured; gather real production call durations.
 - **Aborted call billing & telemetry**: Aborted Google calls may incur billing and are not recorded in `ai_model_usage`.
 - **`zod-to-json-schema` dependency cleanup**: Still in `package.json` with no active imports.
-- **`salary_range` docs drift**: `docs/prompts.md:27`, `docs/prompts.md:43`, and `docs/schema.md:41` still list `salary_range` (the extractor now returns `salary_min`, `salary_max`, and `currency` per the 2026-08-19 changelog entry; `docs/prompts.md` and `README.md` were not updated).
+- **`salary_range` docs drift (prompts only)**: `docs/prompts.md:27` and `docs/prompts.md:43` still show a single `salary_range` field in the extraction example and the attempt-2 instruction, while the route uses `salary_min`, `salary_max`, and `currency` (`geminiSchema` in `app/api/extract/route.ts` lines 13-41; `systemInstruction2` line 153; 2026-08-19 changelog entry). `docs/schema.md:41` is the `applications.salary_range` TEXT column and is not drift; the Step 0 grep of README, project_overview, schema, architecture found no literal `salary_range` in README or project_overview. `docs/prompts.md` may be `w/crlf`: apply the EOL procedure when fixing it.
 - **`scratch/run-tests.ts` still lists `gemini-3.1-flash-lite-preview`**: tracked in `scratch/run-tests.ts` at lines 103 and 152 (not run, not part of the app).
 
 ## 3. Next steps, priority order
@@ -92,7 +92,7 @@
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
    - Add `metadataBase` to root metadata and create default OG image.
-   - Fix the `salary_range` docs drift.
+   - Fix the `docs/prompts.md` `salary_range` drift.
    - Decide on `scratch/run-tests.ts`.
 2. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
 
