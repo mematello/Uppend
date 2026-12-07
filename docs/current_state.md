@@ -84,7 +84,6 @@
 - **Aborted call billing & telemetry**: Aborted Google calls may incur billing and are not recorded in `ai_model_usage`.
 - **`zod-to-json-schema` dependency cleanup**: Still in `package.json` with no active imports.
 - **`scratch/run-tests.ts` still lists `gemini-3.1-flash-lite-preview`**: tracked in `scratch/run-tests.ts` at lines 103 and 152 (not run, not part of the app).
-- **`docs/prompts.md` section 2 (match) not compared with `app/api/match/route.ts`**: `docs/architecture.md` and the 2026-08-20 changelog/decisions entries describe `<job_data>` and `<resume_data>` delimiter isolation in `/api/match`, while `docs/prompts.md` 'Prompt Construction' shows `--- JOB DESCRIPTION ---` and `--- CANDIDATE RESUME ---` (UNVERIFIED which is current; needs a read-only print of the match route's instruction and payload construction).
 
 ## 3. Next steps, priority order
 

@@ -1003,3 +1003,11 @@
 - Verification method: PowerShell containment check of each route string in `docs/prompts.md` and a mojibake character count; results recorded after the owner-terminal run.
 - Accepted/out of scope: Section 2 match prompts; a CI check that keeps the snapshot in sync is not built.
 - Rollback: Revert the merge; docs only. Schema change: none.
+
+## [2026-12-07] prompts.md matching section synced; extraction sync merge record
+- Context: section 2 of `docs/prompts.md` lacked the isolation directive and showed the payload as `--- JOB DESCRIPTION ---` / `--- CANDIDATE RESUME ---` while `app/api/match/route.ts` sends `<job_data>` and `<resume_data>` tags; its system instruction body already matched.
+- Decision: section 2 now holds the isolation directive and the real payload shape; the system instruction block was left unchanged; section 1 and the header untouched; schema fields of `geminiMatchSchema` are not documented in `prompts.md`, same as for extraction.
+- Verification method: PowerShell containment check of each route string in `docs/prompts.md` and a mojibake count; results recorded after the owner-terminal run.
+- Record of the previous sync (owner-reported): merge `0ffd809d86a8d6a99b22d72c8428ab31f58945ad`, parents `1937a85` and `e60cc57`, pushed `1937a85..0ffd809` to `origin/main`; post-merge checks on `main`: `ancestor_exit=0`, `check_exit=0`, five docs files `i/lf w/lf`, containment `found=True,True,True,True` and `contains=True,True,True,True`, `mojibake_a_circumflex=0`, `salary_range_present=False`, no change under `app/`, `lib/`, `tests/`, `supabase/`, `package.json`, `package-lock.json`, `scratch/`, `README.md`, `AGENTS.md`; after push `main = origin/main = 0ffd809d86a8d6a99b22d72c8428ab31f58945ad`.
+- Accepted/out of scope: schema-field documentation, a CI snapshot check.
+- Rollback: revert the merge; docs only. Schema change: none.
