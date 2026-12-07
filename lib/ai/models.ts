@@ -2,10 +2,11 @@ import { createServiceClient } from '../supabase/serviceClient';
 
 // NOTE: Google's free-tier model lineup changes frequently in 2026.
 // This list should be treated as something to revisit periodically, not a permanent config.
+// Deprecation-checked 2026-12-07 (issue #6): gemini-3.1-flash-lite shuts down 2027-05-07, revisit before then. dailyLimit values are UNVERIFIED (AI Studio showed no usage or limit data).
 export const AI_MODELS = [
   { name: 'gemini-3.5-flash', dailyLimit: 20, description: 'Default/Most capable, but only 20/day limit' },
   { name: 'gemini-3-flash-preview', dailyLimit: 1500, description: 'Primary fallback, ~1500/day free tier' },
-  { name: 'gemini-3.1-flash-lite-preview', dailyLimit: 1500, description: 'Last resort/faster fallback' },
+  { name: 'gemini-3.1-flash-lite', dailyLimit: 1500, description: 'Last resort/faster fallback' },
   { name: 'groq:openai/gpt-oss-120b', dailyLimit: 1000, sharedQuotaKey: 'groq:shared-bucket', description: 'Groq fallback 1', userSelectable: false },
   { name: 'groq:openai/gpt-oss-20b', dailyLimit: 1000, sharedQuotaKey: 'groq:shared-bucket', description: 'Groq fallback 2', userSelectable: false }
 ];

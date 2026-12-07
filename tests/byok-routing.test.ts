@@ -142,7 +142,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview'
+      'gemini-3.1-flash-lite'
     ]);
   });
 
@@ -226,7 +226,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview',
+      'gemini-3.1-flash-lite',
       'openai/gpt-oss-120b'
     ]);
   });
@@ -331,7 +331,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview'
+      'gemini-3.1-flash-lite'
     ]);
   });
 
@@ -345,7 +345,7 @@ describe('BYOK Chain Provider Scope', () => {
     mockUsageData = [
       { model_name: 'gemini-3.5-flash', blocked_until: futureDate },
       { model_name: 'gemini-3-flash-preview', blocked_until: futureDate },
-      { model_name: 'gemini-3.1-flash-lite-preview', blocked_until: futureDate }
+      { model_name: 'gemini-3.1-flash-lite', blocked_until: futureDate }
     ];
 
     // Mock generateStructured to throw a 5xx error for the first model, then succeed
@@ -406,7 +406,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview'
+      'gemini-3.1-flash-lite'
     ]);
   });
 
@@ -476,7 +476,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview',
+      'gemini-3.1-flash-lite',
       'openai/gpt-oss-120b'
     ]);
   });
@@ -542,7 +542,7 @@ describe('BYOK Chain Provider Scope', () => {
     expect(calledModels).toEqual([
       'gemini-3.5-flash',
       'gemini-3-flash-preview',
-      'gemini-3.1-flash-lite-preview',
+      'gemini-3.1-flash-lite',
       'openai/gpt-oss-120b',
       'openai/gpt-oss-20b'
     ]);

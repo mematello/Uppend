@@ -1,5 +1,12 @@
 # Uppend — Changelog
 
+## [2026-12-07] (Session 40)
+- Fixed (issue `#6`, `e926f16`): Replaced deprecated `gemini-3.1-flash-lite-preview` with `gemini-3.1-flash-lite` in `lib/ai/models.ts` (`AI_MODELS`) and `tests/byok-routing.test.ts`.
+- Docs: Updated `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/current_state.md`, `docs/changelog.md`, and `docs/manifest.md`.
+- Verified (owner-run, non-production key, synthetic prompts, 2026-12-07): Models list includes all chain IDs, `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, and `gemini-4-hydrogen`. Plain `generateContent`: `gemini-3.5-flash` 503 (empty body), `gemini-3-flash-preview` 200, `gemini-3.1-flash-lite-preview` 200, `gemini-3.1-flash-lite` 200, `gemini-4-hydrogen` 503 (empty body). Structured-output probe with an approximation schema (not the real `JobExtractionSchema`): `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, and `gemini-3-flash-preview` returned 200 with parsed JSON and all six keys; `gemini-3.5-flash` returned 503 again. Owner-run read-only SQL: no `ai_model_usage` row with a future `blocked_until` and no 30-day block; `profiles.preferred_model` counts: `gemini-3.5-flash` 1, `gemini-3-flash-preview` 1, null 1 (none on the replaced ID); only 3 operator exhaustion emails (2026-09-29/30) and no deprecation alert. AI Studio showed no usage or limit data.
+- Not run: owner-terminal gate, production smoke test, real-schema structured-output probe, limits check.
+- Merge hash and owner-terminal gate: recorded after merge.
+
 ## [2026-12-06] (Session 39)
 - Docs (`1594d25`): Recorded merge `e537003`, push to `origin/main`, closure of issues `#15` and `#23`, and owner-terminal gate on `e537003` in `docs/current_state.md`, `docs/changelog.md`, and `docs/manifest.md`.
 - Fixed (issue `#13`, `d720543`): Removed the `interview_stages(*)` embed from `app/(protected)/settings/page.tsx` and the `all_interview_stages` flattening from `handleExportData` in `app/(protected)/settings/SettingsClient.tsx`.

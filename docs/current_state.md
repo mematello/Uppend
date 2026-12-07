@@ -2,7 +2,7 @@
 
 *This file is the single source of truth for "what's true right now." It is rewritten in place at the close of every session — not appended to. Resolved items are removed here and folded into changelog.md / decisions.md instead. See architecture.md / decisions.md / schema.md / changelog.md for anything not called out below as recently changed.*
 
-*Last updated: 2026-12-06 (Session 39)*
+*Last updated: 2026-12-07 (Session 40)*
 
 ## 1. Confirmed working / shipped (Main branch)
 - **`interview_stages` drop (issue #13, merge `2aec675`, migration `20261206000000` applied by owner 2026-12-06 and verified)**: Removed `interview_stages(*)` embed from `app/(protected)/settings/page.tsx` and `all_interview_stages` flattening from `app/(protected)/settings/SettingsClient.tsx` (`d720543`); dropped `public.interview_stages` via `supabase/migrations/20261206000000_drop_interview_stages.sql` (owner-applied via Supabase SQL editor on 2026-12-06). Owner-run live queries (2026-12-06): before apply `rows_now=0`, relation present, 10 base tables in `public`; after apply `to_regclass` `null`, 9 base tables; privilege matrix for the remaining 9 tables identical to the 2026-12-05 matrix (`anon` none; `authenticated` CRUD on `applications`, `resumes`, `user_api_keys`; `SELECT`/`INSERT`/`UPDATE` on `profiles`; `SELECT` on `ai_model_usage`; none on `users`, `system_events`, `system_alerts_state`, `action_tokens`; `v_reengagement_candidates` was not part of the matrix query). Production export check on a synthetic throwaway user after deploy: CSV, JSON, and XLSX downloaded with no `all_interview_stages` column (owner-reported with pasted exports).
@@ -78,7 +78,7 @@
 - **Auth follow-up candidates (not part of #5)**: `/auth/callback` builds its redirect from an unvalidated `next` and an unencoded `intent`; `/login` shows "No account found" (account enumeration); Redirect URLs list has only `http://localhost:3000/**` (production relies on Site URL).
 - **Re-engagement migration apply date**: Exact date migration was run on the live DB is unrecorded.
 - **Default-privileges policy**: `postgres` default ACLs in `public` revoked by `20261205000001`; `supabase_admin` defaults accepted (`42501`); `AGENTS.md` updated with `Grants on New Objects` rule.
-- **Google model deprecation / availability**: gemini-3.5-flash deprecation notice needs confirmation against current Google docs.
+- **Gemini chain refresh (issue #6, branch chore/gemini-chain-refresh-6, merge pending)**: Position 3 replaced with GA gemini-3.1-flash-lite; gemini-3.5-flash is deprecated but auto-routed to gemini-3.6-flash (no shutdown); dailyLimit values UNVERIFIED (AI Studio showed no usage or limit data); gemini-3.5-flash returned 503 on 2 owner probes, cause not established; open follow-ups: pin primary, gemini-4-hydrogen, verify limits, swap before gemini-3.1-flash-lite shuts down 2027-05-07. See decisions.md 2026-12-07.
 - **Timeout test gap**: Shared-pool 30s block and `checkAndRecordExhaustion` on timeout remain untested in route-level integration tests.
 - **Provider timeout duration**: 45s timeout is unmeasured; gather real production call durations.
 - **Aborted call billing & telemetry**: Aborted Google calls may incur billing and are not recorded in `ai_model_usage`.

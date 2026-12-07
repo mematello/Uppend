@@ -39,7 +39,7 @@ Built to solve a real problem from my own job search: manually re-typing job pos
 
 **AI**
 *   Google Gemini API (`@google/genai`)
-*   Multi-model fallback chain (`gemini-3.5-flash` → `gemini-3-flash-preview` → `gemini-3.1-flash-lite-preview`) with automatic retry when a model returns a 503 (high demand) or 429 (quota exceeded), so a single provider hiccup doesn't fail the request.
+*   Multi-model fallback chain (`gemini-3.5-flash` → `gemini-3-flash-preview` → `gemini-3.1-flash-lite`) with automatic retry when a model returns a 503 (high demand) or 429 (quota exceeded), so a single provider hiccup doesn't fail the request.
 *   Temporary model blocking persisted in Postgres, shared across concurrent requests.
 
 **Document processing**
