@@ -14,6 +14,8 @@
 - Docs (`docs/prompts.md`, branch `docs/fix-prompts-salary`): synced the extraction section to `app/api/extract/route.ts` (added the Isolation Directive and extraction Prompt Construction subsections, replaced the Base Example and Attempt 2 text); section 2 (match) not compared with its route; owner-terminal check and merge hash recorded after merge.
 - Merged (`0ffd809`, pushed `1937a85..0ffd809` to `origin/main`): the extraction prompts sync; post-merge containment, EOL and scope checks as in decisions.md 2026-12-07 (owner-reported).
 - Docs (`docs/prompts.md`, branch `docs/fix-prompts-match`): synced section 2 to `app/api/match/route.ts` (added the Isolation Directive subsection, corrected the payload shape to `<job_data>` and `<resume_data>`); owner-terminal check and merge hash recorded after merge.
+- Merged (`23b6f11`, pushed `0ffd809..23b6f11` to `origin/main`): the matching prompts sync; post-merge containment, EOL and scope checks as in decisions.md 2026-12-07 (owner-reported); this supersedes the line above saying the owner-terminal check and merge hash are recorded after merge.
+- Docs: recorded the auth follow-up issues `#52`, `#53`, `#54` (owner-created) in `docs/current_state.md` and `docs/decisions.md`.
 
 ## [2026-12-06] (Session 39)
 - Docs (`1594d25`): Recorded merge `e537003`, push to `origin/main`, closure of issues `#15` and `#23`, and owner-terminal gate on `e537003` in `docs/current_state.md`, `docs/changelog.md`, and `docs/manifest.md`.
