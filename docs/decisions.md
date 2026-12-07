@@ -996,3 +996,10 @@
 - Accepted/out of scope: pinning `gemini-3.6-flash` as primary; adding `gemini-4-hydrogen` (needs its own structured-output, thinking-level, and timeout test); verifying `dailyLimit` values (unchanged and UNVERIFIED; AI Studio showed no usage or limit data); swapping `gemini-3.1-flash-lite` before its 2027-05-07 shutdown (replacement `gemini-3.5-flash-lite`); `scratch/run-tests.ts` (tracked, lines 103 and 152, still lists `gemini-3.1-flash-lite-preview`, not run, not part of the app); `salary_range` docs drift (`docs/prompts.md:27`, `docs/prompts.md:43`, `docs/schema.md:41`).
 - Rollback: revert merge `a0e0e0c`. No DB change.
 - Correction (same day): the `salary_range` docs drift is `docs/prompts.md:27` and `docs/prompts.md:43` only; `docs/schema.md:41` is the `applications.salary_range` DB column (schema.md lists no `salary_min` or `salary_max` columns), and the earlier mention of `docs/schema.md:41` and of `README.md` as drift was wrong (planning-chat error; the Step 0 grep found no literal `salary_range` in README or project_overview).
+
+## [2026-12-07] prompts.md extraction section is a verbatim snapshot of the route
+- Context: `docs/prompts.md` still showed a single `salary_range`, no isolation directive, no `<job_data>` tags in the example, and no `extraction_confidence`; the planning chat had first described the drift as `salary_range` only.
+- Decision: Section 1 of `docs/prompts.md` now holds the exact text of the route constants `isolationDirective`, `oneShotExample`, `systemInstruction1`, and `systemInstruction2`, plus the `wrappedJobDescription` shape from `app/api/extract/route.ts`. Section 2 (match) is untouched and unverified.
+- Verification method: PowerShell containment check of each route string in `docs/prompts.md` and a mojibake character count; results recorded after the owner-terminal run.
+- Accepted/out of scope: Section 2 match prompts; a CI check that keeps the snapshot in sync is not built.
+- Rollback: Revert the merge; docs only. Schema change: none.
