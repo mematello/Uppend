@@ -16,6 +16,7 @@
 - Docs (`docs/prompts.md`, branch `docs/fix-prompts-match`): synced section 2 to `app/api/match/route.ts` (added the Isolation Directive subsection, corrected the payload shape to `<job_data>` and `<resume_data>`); owner-terminal check and merge hash recorded after merge.
 - Merged (`23b6f11`, pushed `0ffd809..23b6f11` to `origin/main`): the matching prompts sync; post-merge containment, EOL and scope checks as in decisions.md 2026-12-07 (owner-reported); this supersedes the line above saying the owner-terminal check and merge hash are recorded after merge.
 - Docs: recorded the auth follow-up issues `#52`, `#53`, `#54` (owner-created) in `docs/current_state.md` and `docs/decisions.md`.
+- Fixed (issue `#52`, branch `fix/auth-callback-redirect-52`, merge pending): `/auth/callback` now ignores `next` and allowlists `intent` (helper `lib/utils/auth-redirect.ts`, tests `tests/auth-redirect.test.ts` and `tests/auth-callback-route.test.ts`); owner-terminal gate, production check and merge hash recorded after merge.
 
 ## [2026-12-06] (Session 39)
 - Docs (`1594d25`): Recorded merge `e537003`, push to `origin/main`, closure of issues `#15` and `#23`, and owner-terminal gate on `e537003` in `docs/current_state.md`, `docs/changelog.md`, and `docs/manifest.md`.

@@ -1,28 +1,18 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '../../../lib/supabase/server'
+import { resolveCallbackPath } from '../../../lib/utils/auth-redirect'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  // if "next" is in param, use it as the redirect URL
-  let next = searchParams.get('next') ?? '/migrate'
-  const intent = searchParams.get('intent')
-  
-  if (next === '/migrate' && intent) {
-    next = `/migrate?intent=${intent}`
-  }
+  // `next` is intentionally ignored (issue #52); only allowlisted `intent` is used.
+  const targetPath = resolveCallbackPath(searchParams.get('intent'))
 
   if (code) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
-      const isLocalEnv = process.env.NODE_ENV === 'development'
-      if (isLocalEnv) {
-        // we can be sure that there is no load balancer in between, so no need to watch for X-Forwarded-Host
-        return NextResponse.redirect(`${origin}${next}`)
-      } else {
-        return NextResponse.redirect(`${origin}${next}`)
-      }
+      return NextResponse.redirect(`${origin}${targetPath}`)
     } else {
       return NextResponse.redirect(`${origin}/login?message=${encodeURIComponent(error.message)}`)
     }
