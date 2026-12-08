@@ -29,6 +29,7 @@
 - **Email & Streak Architecture**: Automated streak tracking, at-risk/loss notifications, 14-day inactivity re-engagement flow via action tokens, and Gmail SMTP delivery.
 
 ## 2. Open / blocking
+- **Vercel function region change (issue `#56`, branch `perf/function-region-hnd1-56`, merge pending)**: `vercel.json` updated to `"regions": ["hnd1"]` (co-located with Supabase `ap-northeast-1`); after-values PENDING until owner verifies deployment.
 - **`supabase_admin` default ACLs in `public` still grant `ALL` on tables/sequences and `EXECUTE` on functions to `anon`/`authenticated`**: `ALTER DEFAULT PRIVILEGES` returned `42501 permission denied` from the SQL editor; accepted (only Supabase-internal tooling creates objects as `supabase_admin`).
 - **Fraunces `next/font` build flake**: second occurrence (branch-tip build exit 1 on `d720543`, `next/font/google` resolve errors; rerun and post-merge build exit 0); cause not established.
 - **Session 38 smoke test on `localhost:3000` against live DB with throwaway user**: owner-reported pass, itemised checklist not recorded (UNVERIFIED).
@@ -89,7 +90,13 @@
 
 ## 3. Next steps, priority order
 
-1. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
+1. **Performance series (`#57`–`#61`, following `#56` region change)**: Address Step 0 findings:
+   - Sequential awaits in `app/(protected)/settings/page.tsx` and `app/api/models/route.ts`.
+   - `applications` `select('*')` (~366 KB JSON for 215 rows, `raw_jd` null for all rows so the 2 MB Data Cache limit is not reached; owner SQL).
+   - `resumes` count 0 for the owner account.
+   - Duplicate `auth.getUser()` calls across `middleware.ts` and protected RSC/API routes.
+   - 1.5 s `setTimeout` redirect delay in `app/(protected)/new/page.tsx`.
+2. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
    - Add `metadataBase` to root metadata and create default OG image.
