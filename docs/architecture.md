@@ -94,6 +94,7 @@ scripts/
 - **Auth Callback Redirect**: `app/auth/callback/route.ts` ignores any `next` query parameter and derives the post-login target only from `resolveCallbackPath` in `lib/utils/auth-redirect.ts` (allowlisted `intent` values `login` and `signup`; target `/migrate` or `/migrate?intent=<value>`). Covered by `tests/auth-redirect.test.ts` and `tests/auth-callback-route.test.ts` (issue #52).
 
 ## Known constraints
+- **Function region**: Target `hnd1` in `vercel.json` (co-located with Supabase Tokyo `ap-northeast-1`; Vercel Hobby plan allows a single region); status PENDING until deployment is verified.
 - **Gemini Rate Limits**: Requests can hit quota limits (`429`) or demand limits (`503`), necessitating the multi-model fallback design.
 - **Client/Server Boundary**: API keys never touch the browser; all AI calls are handled securely in Next.js API routes.
 - **Cron Scheduling limits**: Vercel Hobby plan restricts native cron jobs (`vercel.json`) to run at most once daily. As a result, the application relies on an external scheduler (cron-job.org) to handle high-frequency recurring tasks like the minute-resolution reminder emails.

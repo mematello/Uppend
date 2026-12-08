@@ -1033,3 +1033,16 @@
 - Not verified (UNVERIFIED): the `/auth/callback` response `Location` headers for the success path were not captured in the HAR, so success redirects `/migrate?intent=signup` and `/migrate?intent=login` remain UNVERIFIED in production (covered by `tests/auth-callback-route.test.ts`, 13 cases); that the HAR session ran against `92dd840` is UNVERIFIED; the push command output itself was not pasted (UNVERIFIED).
 - Follow-up candidates (not part of `#52`, unfiled): (a) `/login` renders any `?message=` text as-is and `/auth/callback` passes Supabase's raw `error.message` into it (content-spoofing candidate, raw provider text shown to users; React renders it as text, no XSS observed); proposed fix is a fixed allowlist of keys with user-facing copy defined in `/login`; (b) client `signOut` after a successful `POST /api/account/delete` returns 403 `user_not_found` (cosmetic, console only).
 - Rollback: revert merge `92dd840`; no DB or dashboard change. Schema change: none.
+
+## [2026-12-08] Vercel function region (issue #56)
+- Context: Functions default to `iad1` (owner-reported dashboard value), Supabase is hosted in `ap-northeast-1` (owner-reported), and the user is in the Philippines. Per Vercel docs, the Hobby plan allows a single function region, configurable in the dashboard or via `vercel.json` `regions`, applied on the next deploy.
+- Decision: Set `"regions": ["hnd1"]` in `vercel.json`, tracked in git.
+- Baseline (owner-reported, DevTools, cache disabled, 2026-12-08):
+  - `/settings` document TTFB: `914.62 ms`, `461.42 ms`, `693.75 ms`
+  - `/api/models` wait: `3.29 s`, `2.82 s`, `2.22 s`
+  - `/dashboard` document TTFB: `621.49 ms`, `881.66 ms`, `735.39 ms`
+- After: PENDING (until the owner verifies the deployment).
+- Note on `/api/models`: The cause of the `/api/models` wait is not established (cold start vs network hops, UNVERIFIED); the owner will capture Vercel log durations.
+- Accepted/out of scope: AI provider calls now originate from `hnd1` (latency effect UNVERIFIED); if the deployment summary still shows `iad1`, the owner will toggle the dashboard setting and record before/after.
+- Sensitive-file approval: Owner approved touching `middleware.ts`, auth call sites, `/api/models`, and `/api/applications` for the perf series (`#56`–`#61`), NOT `/api/extract` or `/api/match`.
+- Rollback: Revert the merge and redeploy. Schema change: none.
