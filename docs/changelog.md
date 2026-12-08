@@ -1,6 +1,7 @@
 # Uppend — Changelog
 
 ## [2026-12-08]
+- Region correction (issue `#56`, merge `7be6dd2`): Function region applied via Vercel dashboard (`hnd1`, owner-reported) after the `vercel.json`-only deploy did not change it from `iad1`; after-values pending.
 - Fixed (issue `#61`, branch `perf/new-save-redirect-61`, merge pending): Removed the 1.5 s `setTimeout` delay before `router.push('/dashboard')` in `app/(protected)/new/page.tsx` `handleSave` (owner-approved no-unit-test exception); merge hash and runtime verification recorded after merge.
 - Fixed (issue `#56`, branch `perf/function-region-hnd1-56`, merge pending): Set Vercel function region to `hnd1` in `vercel.json` (`"regions": ["hnd1"]`); merge hash and verification recorded after merge.
 - Filed (owner-run script, output pasted by owner): Issues `#56`–`#64` filed with GitHub Project fields set (`Status`, `Area`, `Size`, `Urgency`).

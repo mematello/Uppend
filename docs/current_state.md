@@ -30,7 +30,7 @@
 
 ## 2. Open / blocking
 - **`/new` immediate redirect after save (issue `#61`, branch `perf/new-save-redirect-61`, merge pending)**: Removed the 1.5 s `setTimeout` before `router.push('/dashboard')` in `app/(protected)/new/page.tsx` `handleSave` (owner-approved no-unit-test exception; `npm run build`, ESLint, and runtime guard/row-visibility check not run).
-- **Vercel function region change (issue `#56`, branch `perf/function-region-hnd1-56`, merge pending)**: `vercel.json` updated to `"regions": ["hnd1"]` (co-located with Supabase `ap-northeast-1`); after-values PENDING until owner verifies deployment.
+- **Vercel function region change (issue `#56`, merge `7be6dd2` pushed)**: Applied via Vercel dashboard (`hnd1` toggled on in Project Settings > Functions and redeployed on `7be6dd2`, owner-reported; `vercel.json` alone did not change it from `iad1`); after-values PENDING owner measurement.
 - **`supabase_admin` default ACLs in `public` still grant `ALL` on tables/sequences and `EXECUTE` on functions to `anon`/`authenticated`**: `ALTER DEFAULT PRIVILEGES` returned `42501 permission denied` from the SQL editor; accepted (only Supabase-internal tooling creates objects as `supabase_admin`).
 - **Fraunces `next/font` build flake**: second occurrence (branch-tip build exit 1 on `d720543`, `next/font/google` resolve errors; rerun and post-merge build exit 0); cause not established.
 - **Session 38 smoke test on `localhost:3000` against live DB with throwaway user**: owner-reported pass, itemised checklist not recorded (UNVERIFIED).

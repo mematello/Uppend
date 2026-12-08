@@ -1047,6 +1047,17 @@
 - Sensitive-file approval: Owner approved touching `middleware.ts`, auth call sites, `/api/models`, and `/api/applications` for the perf series (`#56`–`#61`), NOT `/api/extract` or `/api/match`.
 - Rollback: Revert the merge and redeploy. Schema change: none.
 
+## [2026-12-08] Vercel function region - correction (issue #56)
+- Facts (owner-reported): Merge `7be6dd2` was pushed and deployed with `vercel.json` `regions: ["hnd1"]`; the deployed function region did not change (stayed `iad1`). The owner then set the region to `hnd1` in the Vercel dashboard (Project Settings > Functions, `hnd1` toggled on) and redeployed commit `7be6dd2`; owner reports the function region is now `hnd1`. Why `vercel.json` alone did not take effect: UNVERIFIED.
+- Decision: The Vercel dashboard setting is the effective source of the region; `vercel.json` is retained and matches it.
+- Baseline note: Both owner measurement tables were taken while functions ran in `iad1`, so the variation is run-to-run within one region:
+  - `/settings` document TTFB: `914.62 ms`, `461.42 ms`, `693.75 ms` and `851.48 ms`, `489.98 ms`, `485.45 ms`
+  - `/api/models` wait: `3.29 s`, `2.82 s`, `2.22 s` and `1.62 s`, `1.16 s`, `1.11 s`
+  - `/dashboard` document TTFB: `621.49 ms`, `881.66 ms`, `735.39 ms` and `1.55 s`, `539.75 ms`, `1.07 s`
+- Vercel log durations for `/api/models` before the change: none exist.
+- After-values: PENDING owner measurement.
+- Rollback: Toggle `iad1` back in the Vercel dashboard and redeploy; revert `vercel.json` only if desired.
+
 ## [2026-12-08] /new immediate redirect (issue #61)
 - Context: `app/(protected)/new/page.tsx` `handleSave` waited 1.5 s via `setTimeout(() => router.push('/dashboard'), 1500)` after `createApplication` resolved, adding artificial latency after every save.
 - Decision: Replace the `setTimeout` with an immediate `router.push('/dashboard')`. Keep `setIsDirty(false)`, the success `setToast`, `isSavingRef`/`isSaving` locked on success (preventing double submits until unmount), and the `catch` error branch unchanged.
