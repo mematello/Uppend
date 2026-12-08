@@ -1,5 +1,11 @@
 # Uppend — Changelog
 
+## [2026-12-08]
+- Merged (issue `#52`, merge `92dd8403dc0ee5ad49b7b88255c57b1c48b6757e`, parents `3c22238`, `6d31cda`): Supersedes the "merge pending" wording on the `#52` bullet under 2026-12-07 below; pushed to `origin/main` (owner terminal shows `main`, `origin/main`, and `origin/HEAD` at `92dd840` with no ahead/behind; push command output itself UNVERIFIED) and deployed on Vercel at commit `92dd8403dc0ee5ad49b7b88255c57b1c48b6757e` (owner-reported from Vercel dashboard).
+- Verified (owner-run curl, 2026-12-08 ~01:52 UTC, `https://mkro-uppend.vercel.app/auth/callback`): (a) `?code=invalid&next=@evil.com` and (b) `?code=invalid&next=//evil.com&intent=login%26x%3D1` each returned `307` with `Location: https://mkro-uppend.vercel.app/login?message=<raw Supabase PKCE error text>` and `X-Matched-Path: /auth/callback` (`next` ignored; error path only).
+- Verified (owner-captured HAR, 2026-12-07 ~21:07-21:12 UTC, Edge on Android, throwaway account): `signInWithOtp` POSTs carried `redirect_to=https://mkro-uppend.vercel.app/auth/callback?intent=signup` (`create_user` true) and `?intent=login` (`create_user` false), both HTTP 200 (first signup attempt failed `ERR_NAME_NOT_RESOLVED`, network); throwaway account deleted via `POST /api/account/delete` (200), followed by client `signOut` returning 403 `user_not_found` (expected after deletion).
+- Note (HAR limitation): The `/auth/callback` response `Location` headers for the success path were not captured in the HAR, so success redirects `/migrate?intent=signup` and `/migrate?intent=login` remain UNVERIFIED in production (covered by `tests/auth-callback-route.test.ts`, 13 cases); that the HAR session ran against `92dd840` is also UNVERIFIED.
+
 ## [2026-12-07] (Session 40)
 - Fixed (issue `#6`, `e926f16`): Replaced deprecated `gemini-3.1-flash-lite-preview` with `gemini-3.1-flash-lite` in `lib/ai/models.ts` (`AI_MODELS`) and `tests/byok-routing.test.ts`.
 - Docs: Updated `README.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/current_state.md`, `docs/changelog.md`, and `docs/manifest.md`.
