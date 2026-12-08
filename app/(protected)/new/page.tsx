@@ -436,7 +436,7 @@ export default function NewApplicationPage() {
       
       setIsDirty(false);
       setToast({ message: "Application saved successfully!", type: 'success' });
-      setTimeout(() => router.push('/dashboard'), 1500);
+      router.push('/dashboard');
     } catch (err: unknown) {
       setToast({ message: (err as Error).message, type: 'error' });
       isSavingRef.current = false;
