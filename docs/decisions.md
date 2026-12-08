@@ -1046,3 +1046,10 @@
 - Accepted/out of scope: AI provider calls now originate from `hnd1` (latency effect UNVERIFIED); if the deployment summary still shows `iad1`, the owner will toggle the dashboard setting and record before/after.
 - Sensitive-file approval: Owner approved touching `middleware.ts`, auth call sites, `/api/models`, and `/api/applications` for the perf series (`#56`–`#61`), NOT `/api/extract` or `/api/match`.
 - Rollback: Revert the merge and redeploy. Schema change: none.
+
+## [2026-12-08] /new immediate redirect (issue #61)
+- Context: `app/(protected)/new/page.tsx` `handleSave` waited 1.5 s via `setTimeout(() => router.push('/dashboard'), 1500)` after `createApplication` resolved, adding artificial latency after every save.
+- Decision: Replace the `setTimeout` with an immediate `router.push('/dashboard')`. Keep `setIsDirty(false)`, the success `setToast`, `isSavingRef`/`isSaving` locked on success (preventing double submits until unmount), and the `catch` error branch unchanged.
+- Accepted: No unit test for this change (owner-approved exception: single imperative line in a React handler; `vitest` runs in `environment: 'node'` with no pure helper to extract). The success toast may flash briefly and unmount before the user can read it.
+- Unverified runtime items: `useUnsavedChangesWarning` guard interplay during immediate navigation (stale `isDirty` closure before unmount if the user taps a link or swipes Back), and new-row visibility when dashboard `sessionStorage` page/sort state is restored.
+- Rollback: Revert the merge; no DB change. Schema change: none.

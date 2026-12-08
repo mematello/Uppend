@@ -1,6 +1,7 @@
 # Uppend — Changelog
 
 ## [2026-12-08]
+- Fixed (issue `#61`, branch `perf/new-save-redirect-61`, merge pending): Removed the 1.5 s `setTimeout` delay before `router.push('/dashboard')` in `app/(protected)/new/page.tsx` `handleSave` (owner-approved no-unit-test exception); merge hash and runtime verification recorded after merge.
 - Fixed (issue `#56`, branch `perf/function-region-hnd1-56`, merge pending): Set Vercel function region to `hnd1` in `vercel.json` (`"regions": ["hnd1"]`); merge hash and verification recorded after merge.
 - Filed (owner-run script, output pasted by owner): Issues `#56`–`#64` filed with GitHub Project fields set (`Status`, `Area`, `Size`, `Urgency`).
 - Merged (issue `#52`, merge `92dd8403dc0ee5ad49b7b88255c57b1c48b6757e`, parents `3c22238`, `6d31cda`): Supersedes the "merge pending" wording on the `#52` bullet under 2026-12-07 below; pushed to `origin/main` (owner terminal shows `main`, `origin/main`, and `origin/HEAD` at `92dd840` with no ahead/behind; push command output itself UNVERIFIED) and deployed on Vercel at commit `92dd8403dc0ee5ad49b7b88255c57b1c48b6757e` (owner-reported from Vercel dashboard).
