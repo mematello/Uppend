@@ -102,7 +102,6 @@ export default async function SettingsPage() {
         <div className="min-w-0">
           <SettingsClient
             initialProfile={profile}
-            applications={[]}
             resumes={resumes || []}
             apiKeys={apiKeys || []}
             userEmail={user.email || ""}

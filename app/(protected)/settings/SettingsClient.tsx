@@ -23,18 +23,17 @@ import {
   SettingsSaveButton,
 } from '../../../components/settings/SettingsLayout';
 
-import { Application, Resume, Profile, AIModel, ApiKey } from '../../../lib/types';
+import { Resume, Profile, AIModel, ApiKey } from '../../../lib/types';
+import { EXPORT_FIELDS, buildExportRows } from '../../../lib/utils/export-rows';
 import { resolveTryFirst, BYOK_PROVIDERS, PROVIDER_DISPLAY_NAMES, getProviderFromModel } from '../../../lib/ai/providers';
 
 export default function SettingsClient({ 
   initialProfile, 
-  applications,
   resumes: initialResumes,
   apiKeys: initialApiKeys,
   userEmail 
 }: { 
   initialProfile: Profile; 
-  applications: Application[];
   resumes: Resume[];
   apiKeys?: ApiKey[];
   userEmail: string;
@@ -60,6 +59,7 @@ export default function SettingsClient({
   >(null);
   const [resumeMessage, setResumeMessage] = useState<{ text: string; type: 'error' | '' }>({ text: '', type: '' });
   const [exportMessage, setExportMessage] = useState<{ text: string; type: 'error' | '' }>({ text: '', type: '' });
+  const [isExporting, setIsExporting] = useState(false);
 
   // Handlers for AI Providers
   const handleUpdatePreferredProvider = async (provider: string) => {
@@ -346,100 +346,74 @@ export default function SettingsClient({
     }
   };
 
-  const handleExportData = (format: 'csv' | 'json' | 'xlsx') => {
+  const handleExportData = async (format: 'csv' | 'json' | 'xlsx') => {
     setExportMessage({ text: '', type: '' });
-    if (!applications || applications.length === 0) {
-      setExportMessage({ text: "No applications to export.", type: 'error' });
-      return;
-    }
+    setIsExporting(true);
+    try {
+      const columns = format === 'json'
+        ? `${EXPORT_FIELDS.join(',')},raw_jd`
+        : EXPORT_FIELDS.join(',');
 
-    const fieldAllowlist = [
-      'company_name',
-      'role',
-      'status',
-      'date_applied',
-      'location',
-      'salary_range',
-      'currency',
-      'job_link',
-      'source',
-      'recruiter_name',
-      'contact_info',
-      'next_action',
-      'next_action_date',
-      'priority',
-      'role_fit',
-      'culture_fit',
-      'interview_stage',
-      'interview_notes',
-      'rejection_reason',
-      'notes',
-      'tech_stack',
-      'resume_version',
-      'cover_letter_sent',
-      'created_at',
-      'updated_at'
-    ];
+      const { data: fetchedApplications, error } = await supabase
+        .from('applications')
+        .select(columns)
+        .eq('user_id', initialProfile.id);
 
-    const processedData = applications.map(app => {
-      const processed: Record<string, unknown> = {};
-      
-      fieldAllowlist.forEach(field => {
-        let val = app[field as keyof Application];
-        
-        if (field === 'tech_stack' && Array.isArray(val)) {
-          val = val.join(', ');
-        }
-        
-        processed[field] = val !== null && val !== undefined ? val : "";
-      });
-
-
-      if (format === 'json') {
-        processed['raw_jd'] = app.raw_jd || "";
+      if (error) {
+        setExportMessage({ text: "Error: " + error.message, type: 'error' });
+        return;
       }
 
-      return processed;
-    });
+      if (!fetchedApplications || fetchedApplications.length === 0) {
+        setExportMessage({ text: "No applications to export.", type: 'error' });
+        return;
+      }
 
-    let blob: Blob;
-    const filename = `applications_export.${format}`;
+      const processedData = buildExportRows(fetchedApplications as unknown as Record<string, unknown>[], format);
 
-    if (format === 'csv') {
-      const headers = Object.keys(processedData[0]);
-      const csvContent = [
-        headers.join(','),
-        ...processedData.map(row => 
-          headers.map(header => {
-            const val = row[header];
-            return `"${String(val).replace(/"/g, '""')}"`;
-          }).join(',')
-        )
-      ].join('\n');
-      blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      
-    } else if (format === 'json') {
-      blob = new Blob([JSON.stringify(processedData, null, 2)], { type: 'application/json' });
-      
-    } else if (format === 'xlsx') {
-      const worksheet = xlsx.utils.json_to_sheet(processedData);
-      const workbook = xlsx.utils.book_new();
-      xlsx.utils.book_append_sheet(workbook, worksheet, "Applications");
-      
-      const excelBuffer = xlsx.write(workbook, { bookType: 'xlsx', type: 'array' });
-      blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    } else {
-      return;
+      let blob: Blob;
+      const filename = `applications_export.${format}`;
+
+      if (format === 'csv') {
+        const headers = Object.keys(processedData[0]);
+        const csvContent = [
+          headers.join(','),
+          ...processedData.map(row => 
+            headers.map(header => {
+              const val = row[header];
+              return `"${String(val).replace(/"/g, '""')}"`;
+            }).join(',')
+          )
+        ].join('\n');
+        blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        
+      } else if (format === 'json') {
+        blob = new Blob([JSON.stringify(processedData, null, 2)], { type: 'application/json' });
+        
+      } else if (format === 'xlsx') {
+        const worksheet = xlsx.utils.json_to_sheet(processedData);
+        const workbook = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(workbook, worksheet, "Applications");
+        
+        const excelBuffer = xlsx.write(workbook, { bookType: 'xlsx', type: 'array' });
+        blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      } else {
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", filename);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err: unknown) {
+      setExportMessage({ text: "Error: " + (err as Error).message, type: 'error' });
+    } finally {
+      setIsExporting(false);
     }
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", filename);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   const handleUploadSuccess = (newResume: Resume, wasSetAsCurrent: boolean) => {
@@ -1042,7 +1016,7 @@ export default function SettingsClient({
               <h3 className="font-medium text-ink">CSV</h3>
               <p className="text-sm text-muted-ink mt-0.5">Opens in any spreadsheet. Excludes job descriptions.</p>
             </div>
-            <Button variant="secondary" type="button" className="w-full px-4" onClick={() => handleExportData('csv')}>
+            <Button variant="secondary" type="button" className="w-full px-4" disabled={isExporting} onClick={() => handleExportData('csv')}>
               Download CSV
             </Button>
           </div>
@@ -1051,7 +1025,7 @@ export default function SettingsClient({
               <h3 className="font-medium text-ink">JSON</h3>
               <p className="text-sm text-muted-ink mt-0.5">Full record, including job descriptions.</p>
             </div>
-            <Button variant="secondary" type="button" className="w-full px-4" onClick={() => handleExportData('json')}>
+            <Button variant="secondary" type="button" className="w-full px-4" disabled={isExporting} onClick={() => handleExportData('json')}>
               Download JSON
             </Button>
           </div>
@@ -1060,7 +1034,7 @@ export default function SettingsClient({
               <h3 className="font-medium text-ink">XLSX</h3>
               <p className="text-sm text-muted-ink mt-0.5">Excel workbook. Excludes job descriptions.</p>
             </div>
-            <Button variant="secondary" type="button" className="w-full px-4" onClick={() => handleExportData('xlsx')}>
+            <Button variant="secondary" type="button" className="w-full px-4" disabled={isExporting} onClick={() => handleExportData('xlsx')}>
               Download XLSX
             </Button>
           </div>
