@@ -1102,3 +1102,19 @@
   - Deferred: static top-level `xlsx` import (`SettingsClient.tsx` line 10, candidate separate issue); `resumes` `select('*')` kept (owner account has 0 resumes, narrowing `extracted_text` needs a view/RPC).
 - Unverified (`UNVERIFIED`): `/settings` document transfer size before `#57`; handoff CLS `0.28` cause and attribution; dynamic `xlsx` import effect on the 108 kB `/settings` route; `xlsx@0.18.5` advisory status; itemised local runtime checklist beyond exports.
 - Rollback: Revert merge `4d36c23`; no DB change. Schema change: none.
+
+## [2026-12-09] /api/models parallel queries (#58)
+- Context: `app/api/models/route.ts` ran three sequential `await`s after `getUser()` (`profiles`, `ai_model_usage`, `user_api_keys`), all independent.
+- Decision: Run all three queries in one `Promise.all` (`ab27525`), keeping the same clients (`serviceSupabase` for `profiles` and `ai_model_usage`, cookie `supabase` for `user_api_keys`), selects, `.eq` scoping, response shape, and status codes; add 3 tests in `tests/models-route.test.ts` (`e493229`, `51e9446`).
+- Accepted:
+  - `ai_model_usage` `select('*')` and service-role reads of `profiles`/`ai_model_usage` unchanged and out of scope.
+  - With two rejections, only the first is logged, returning the same `500` `{ error: 'Failed to fetch models status.' }`.
+  - The parallelism test uses `setTimeout(0)` to flush microtasks before resolving deferred promises.
+- Measurements (owner-reported, Vercel commit `a591439` equals merge hash, `hnd1`):
+
+| Metric | Before (`hnd1`, 3 samples) | After (`hnd1`, 5 samples) | Interpretation |
+| :--- | :--- | :--- | :--- |
+| `/api/models` TTFB | `1.04 s`, `806.89 ms`, `577.29 ms` (median ~`807 ms`) | `609.42`, `639.85`, `466.27`, `602.62`, `389.26 ms` (median ~`603 ms`) | Improved |
+
+- Unverified (`UNVERIFIED`): wait-vs-TTFB column equivalence (owner labelled the new values TTFB; same DevTools column assumed, not explicitly confirmed), cold/warm split, Vercel function log durations (no runtime logs for `/api/models` yet, so no before or after log baseline).
+- Rollback: Revert `a591439`; no DB change. Schema change: none.
