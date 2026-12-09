@@ -13,42 +13,35 @@ export default async function SettingsPage() {
     redirect('/login');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const [
+    { data: profile },
+    { data: resumes, error: resumesError },
+    { data: apiKeys, error: keysError },
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('resumes')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false }),
+    // Fetch safe API Keys metadata (explicitly excluding encrypted_key, iv, auth_tag)
+    supabase
+      .from('user_api_keys')
+      .select('provider, created_at')
+      .eq('user_id', user.id),
+  ]);
 
   if (!profile) {
     redirect('/onboarding');
   }
 
-  // Fetch applications for CSV export
-  const { data: applications, error: appError } = await supabase
-    .from('applications')
-    .select('*')
-    .eq('user_id', user.id);
-
-  if (appError) {
-    console.error("Error fetching applications:", appError);
-  }
-
-  // Fetch resumes
-  const { data: resumes, error: resumesError } = await supabase
-    .from('resumes')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false });
-
   if (resumesError) {
     console.error("Error fetching resumes:", resumesError);
   }
-
-  // Fetch safe API Keys metadata (explicitly excluding encrypted_key, iv, auth_tag)
-  const { data: apiKeys, error: keysError } = await supabase
-    .from('user_api_keys')
-    .select('provider, created_at')
-    .eq('user_id', user.id);
 
   if (keysError) {
     console.error("Error fetching API keys metadata:", keysError);
@@ -109,7 +102,6 @@ export default async function SettingsPage() {
         <div className="min-w-0">
           <SettingsClient
             initialProfile={profile}
-            applications={applications || []}
             resumes={resumes || []}
             apiKeys={apiKeys || []}
             userEmail={user.email || ""}
