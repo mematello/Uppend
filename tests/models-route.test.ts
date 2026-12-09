@@ -12,11 +12,20 @@ vi.mock('../lib/supabase/server', () => {
         }),
       },
       from: vi.fn().mockImplementation((table) => {
+        if (globalThis.__mockFromOrder) {
+          globalThis.__mockFromOrder.push(table);
+        }
         const chain: any = {};
         chain.select = vi.fn().mockReturnValue(chain);
         chain.eq = vi.fn().mockReturnValue(chain);
-        chain.then = (resolve: any) => {
+        chain.then = (resolve: any, reject: any) => {
           if (table === 'user_api_keys') {
+            if (globalThis.__mockKeysPromise) {
+              return globalThis.__mockKeysPromise.then(resolve, reject);
+            }
+            if (globalThis.__mockKeysResponse) {
+              return resolve(globalThis.__mockKeysResponse);
+            }
             return resolve({ data: globalThis.__mockKeysData || [], error: null });
           }
           return resolve({ data: null, error: null });
@@ -31,14 +40,27 @@ vi.mock('../lib/supabase/serviceClient', () => {
   return {
     createServiceClient: () => ({
       from: vi.fn().mockImplementation((table) => {
+        if (globalThis.__mockFromOrder) {
+          globalThis.__mockFromOrder.push(table);
+        }
         const chain: any = {};
         chain.select = vi.fn().mockReturnValue(chain);
         chain.eq = vi.fn().mockReturnValue(chain);
         chain.single = vi.fn().mockImplementation(() => {
-          if (table === 'profiles') return Promise.resolve({ data: globalThis.__mockProfileData || {}, error: null });
+          if (table === 'profiles') {
+            if (globalThis.__mockProfilePromise) {
+              return globalThis.__mockProfilePromise;
+            }
+            return Promise.resolve({ data: globalThis.__mockProfileData || {}, error: null });
+          }
           return Promise.resolve({ data: null, error: null });
         });
-        chain.then = (resolve: any) => resolve({ data: [], error: null });
+        chain.then = (resolve: any, reject: any) => {
+          if (table === 'ai_model_usage' && globalThis.__mockUsagePromise) {
+            return globalThis.__mockUsagePromise.then(resolve, reject);
+          }
+          return resolve({ data: [], error: null });
+        };
         return chain;
       }),
     })
@@ -48,12 +70,22 @@ vi.mock('../lib/supabase/serviceClient', () => {
 declare global {
   var __mockKeysData: any[];
   var __mockProfileData: any;
+  var __mockKeysResponse: { data: any; error: any } | undefined;
+  var __mockKeysPromise: Promise<any> | undefined;
+  var __mockProfilePromise: Promise<any> | undefined;
+  var __mockUsagePromise: Promise<any> | undefined;
+  var __mockFromOrder: string[] | undefined;
 }
 
 describe('Models Route GET', () => {
   beforeEach(() => {
     globalThis.__mockKeysData = [];
     globalThis.__mockProfileData = {};
+    globalThis.__mockKeysResponse = undefined;
+    globalThis.__mockKeysPromise = undefined;
+    globalThis.__mockProfilePromise = undefined;
+    globalThis.__mockUsagePromise = undefined;
+    globalThis.__mockFromOrder = undefined;
   });
 
   it('No-key user: byokProviders empty, no Groq models, keeps preferredModel', async () => {
@@ -134,5 +166,63 @@ describe('Models Route GET', () => {
     // Should fallback to the first allowed model (which will be a google model)
     expect(json.preferredModel).not.toBe('groq:openai/gpt-oss-120b');
     expect(json.preferredModel).toBe(json.data[0].name);
+  });
+
+  it('user_api_keys returns { data: null, error } -> 200 with byokProviders []', async () => {
+    globalThis.__mockKeysResponse = { data: null, error: { message: 'x' } };
+    globalThis.__mockProfileData = { preferred_model: 'gemini-3-flash-preview' };
+
+    const res = await GET() as NextResponse;
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.byokProviders).toEqual([]);
+  });
+
+  it('One query rejects -> 500 with { error: Failed to fetch models status. }', async () => {
+    globalThis.__mockUsagePromise = Promise.reject(new Error('DB connection failed'));
+
+    const res = await GET() as NextResponse;
+    const json = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(json).toEqual({ error: 'Failed to fetch models status.' });
+  });
+
+  it('Parallelism: all three from() calls occur before the first deferred is resolved', async () => {
+    const createDeferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+
+    const profileDeferred = createDeferred<{ data: any; error: any }>();
+    const usageDeferred = createDeferred<{ data: any; error: any }>();
+    const keysDeferred = createDeferred<{ data: any; error: any }>();
+
+    const fromCalls: string[] = [];
+    globalThis.__mockFromOrder = fromCalls;
+    globalThis.__mockProfilePromise = profileDeferred.promise;
+    globalThis.__mockUsagePromise = usageDeferred.promise;
+    globalThis.__mockKeysPromise = keysDeferred.promise;
+
+    const responsePromise = GET() as Promise<NextResponse>;
+
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(fromCalls).toEqual(['profiles', 'ai_model_usage', 'user_api_keys']);
+
+    profileDeferred.resolve({ data: { preferred_model: 'gemini-3-flash-preview' }, error: null });
+    usageDeferred.resolve({ data: [], error: null });
+    keysDeferred.resolve({ data: [], error: null });
+
+    const res = await responsePromise;
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.preferredModel).toBe('gemini-3-flash-preview');
   });
 });
