@@ -7,14 +7,14 @@ This manifest tracks the repository's documentation files (the memory layer), th
 | :--- | :--- | :--- | :--- |
 | `README.md` | Main project entry point and setup instructions. | ~2,876 | 2026-12-07 (Session 40) |
 | `AGENTS.md` | System prompt rules and constraints for AI agents. | ~1,228 | 2026-12-08 |
-| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~10,148 | 2026-12-08 |
-| `docs/manifest.md` | This file; index and token budget of all documentation. | ~498 | 2026-12-08 |
+| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~10,396 | 2026-12-09 |
+| `docs/manifest.md` | This file; index and token budget of all documentation. | ~494 | 2026-12-09 |
 | `docs/project_overview.md` | High-level summary of the product and its goals. | ~355 | 2026-08-25 |
 | `docs/architecture.md` | System architecture, tech stack, and core patterns. | ~3,864 | 2026-12-08 |
 | `docs/design.md` | Single source of truth for Uppend's visual language and tokens. | ~17,022 | 2026-12-08 |
 | `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~3,599 | 2026-12-06 (Session 39) |
-| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~22,430 | 2026-12-08 |
-| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~38,630 | 2026-12-08 |
+| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~22,686 | 2026-12-09 |
+| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~39,020 | 2026-12-09 |
 | `docs/prompts.md` | AI extraction and matching prompt templates. | ~1,384 | 2026-12-07 (Session 40) |
 | `docs/archive/sessions/2026-08-19-context_handoff.md` | Archived context from previous sessions. | ~270 | 2026-08-19 |
 
