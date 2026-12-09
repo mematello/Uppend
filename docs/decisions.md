@@ -1064,3 +1064,17 @@
 - Accepted: No unit test for this change (owner-approved exception: single imperative line in a React handler; `vitest` runs in `environment: 'node'` with no pure helper to extract). The success toast may flash briefly and unmount before the user can read it.
 - Unverified runtime items: `useUnsavedChangesWarning` guard interplay during immediate navigation (stale `isDirty` closure before unmount if the user taps a link or swipes Back), and new-row visibility when dashboard `sessionStorage` page/sort state is restored.
 - Rollback: Revert the merge; no DB change. Schema change: none.
+
+## [2026-12-09] #56 and #61 results
+- Context: Follow-up record after merges `7be6dd2` / `f4e83a1` (`#56`, Vercel function region `hnd1` via dashboard + `vercel.json`) and `25d7080` (`#61`, `perf/new-save-redirect-61` commits `1196117`, `cec646d`, `0b0e5b9`, removing 1.5 s redirect delay on `/new`). `origin/main = main = 25d7080845c7efa6e43809f4145cc7bb72cea791` (owner terminal).
+- Measurements (`#56`, owner-reported, cache disabled, 6 samples before in `iad1` vs 3 samples after in `hnd1`):
+
+| Metric | Before (`iad1`, 6 samples) | After (`hnd1`, 3 samples) | Interpretation |
+| :--- | :--- | :--- | :--- |
+| `/api/models` wait | `3.29 s`, `2.82 s`, `2.22 s`, `1.62 s`, `1.16 s`, `1.11 s` | `1.04 s`, `806.89 ms`, `577.29 ms` | Improved |
+| `/settings` document TTFB | `914.62`, `461.42`, `693.75`, `851.48`, `489.98`, `485.45 ms` | `735.07`, `724.45`, `501.92 ms` | Within run-to-run noise |
+| `/dashboard` document TTFB | `621.49`, `881.66`, `735.39 ms`, `1.55 s`, `539.75 ms`, `1.07 s` | `710.66`, `491.97`, `705.19 ms` | Within run-to-run noise |
+
+- `#61` production checks: Owner reports passed and felt faster; itemised checklist not recorded (`UNVERIFIED`).
+- Unverified (`UNVERIFIED`): Cold start attribution, Vercel log durations, AI call latency, `#61` itemised runtime checklist, and `sessionStorage` page/sort restore behavior on `/dashboard` after save (unfiled candidate).
+- Rollback: `#56`: toggle `iad1` back in the Vercel dashboard and redeploy (revert `vercel.json` only if desired). `#61`: revert merge `25d7080`. Schema change: none.

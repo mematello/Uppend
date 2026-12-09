@@ -1,5 +1,11 @@
 # Uppend — Changelog
 
+## [2026-12-09]
+- Merged (`#56`, merges `7be6dd2` and `f4e83a1`; `#61`, merge `25d7080` of `perf/new-save-redirect-61` commits `1196117`, `cec646d`, `0b0e5b9`; `origin/main = main = 25d7080845c7efa6e43809f4145cc7bb72cea791`, owner terminal): Supersedes the `"merge pending"` and `"after-values pending"` wording on `#56` and `#61` under `2026-12-08` below.
+- Verified (`#56`, owner-reported, cache disabled, 3 samples after in `hnd1` vs 6 before in `iad1`): `/api/models` wait `1.04 s`, `806.89 ms`, `577.29 ms` (improved vs `1.11 s`–`3.29 s` before); `/settings` TTFB `735.07`, `724.45`, `501.92 ms` and `/dashboard` TTFB `710.66`, `491.97`, `705.19 ms` (within run-to-run noise).
+- Verified (`#61`, owner-reported): Production checks passed and felt faster; itemised checklist not recorded (`UNVERIFIED`).
+- Not verified (`UNVERIFIED`): Cold start attribution, Vercel log durations, AI call latency, and `#61` itemised runtime checklist (`useUnsavedChangesWarning` guard interplay, `sessionStorage` page/sort restore).
+
 ## [2026-12-08]
 - Region correction (issue `#56`, merge `7be6dd2`): Function region applied via Vercel dashboard (`hnd1`, owner-reported) after the `vercel.json`-only deploy did not change it from `iad1`; after-values pending.
 - Fixed (issue `#61`, branch `perf/new-save-redirect-61`, merge pending): Removed the 1.5 s `setTimeout` delay before `router.push('/dashboard')` in `app/(protected)/new/page.tsx` `handleSave` (owner-approved no-unit-test exception); merge hash and runtime verification recorded after merge.
