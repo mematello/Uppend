@@ -18,7 +18,7 @@ vi.mock('../lib/supabase/server', () => {
         const chain: any = {};
         chain.select = vi.fn().mockReturnValue(chain);
         chain.eq = vi.fn().mockReturnValue(chain);
-        chain.then = (resolve: any, reject: any) => {
+        chain.then = (resolve: any, reject?: (reason?: unknown) => unknown) => {
           if (table === 'user_api_keys') {
             if (globalThis.__mockKeysPromise) {
               return globalThis.__mockKeysPromise.then(resolve, reject);
@@ -55,7 +55,7 @@ vi.mock('../lib/supabase/serviceClient', () => {
           }
           return Promise.resolve({ data: null, error: null });
         });
-        chain.then = (resolve: any, reject: any) => {
+        chain.then = (resolve: any, reject?: (reason?: unknown) => unknown) => {
           if (table === 'ai_model_usage' && globalThis.__mockUsagePromise) {
             return globalThis.__mockUsagePromise.then(resolve, reject);
           }
@@ -70,10 +70,10 @@ vi.mock('../lib/supabase/serviceClient', () => {
 declare global {
   var __mockKeysData: any[];
   var __mockProfileData: any;
-  var __mockKeysResponse: { data: any; error: any } | undefined;
-  var __mockKeysPromise: Promise<any> | undefined;
-  var __mockProfilePromise: Promise<any> | undefined;
-  var __mockUsagePromise: Promise<any> | undefined;
+  var __mockKeysResponse: { data: unknown; error: unknown } | undefined;
+  var __mockKeysPromise: Promise<unknown> | undefined;
+  var __mockProfilePromise: Promise<unknown> | undefined;
+  var __mockUsagePromise: Promise<unknown> | undefined;
   var __mockFromOrder: string[] | undefined;
 }
 
@@ -200,9 +200,9 @@ describe('Models Route GET', () => {
       return { promise, resolve, reject };
     };
 
-    const profileDeferred = createDeferred<{ data: any; error: any }>();
-    const usageDeferred = createDeferred<{ data: any; error: any }>();
-    const keysDeferred = createDeferred<{ data: any; error: any }>();
+    const profileDeferred = createDeferred<{ data: unknown; error: unknown }>();
+    const usageDeferred = createDeferred<{ data: unknown; error: unknown }>();
+    const keysDeferred = createDeferred<{ data: unknown; error: unknown }>();
 
     const fromCalls: string[] = [];
     globalThis.__mockFromOrder = fromCalls;
