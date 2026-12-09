@@ -1116,5 +1116,5 @@
 | :--- | :--- | :--- | :--- |
 | `/api/models` TTFB | `1.04 s`, `806.89 ms`, `577.29 ms` (median ~`807 ms`) | `609.42`, `639.85`, `466.27`, `602.62`, `389.26 ms` (median ~`603 ms`) | Improved |
 
-- Unverified (`UNVERIFIED`): wait-vs-TTFB column equivalence (pending owner answer), cold/warm split, Vercel function log durations (no runtime logs for `/api/models` yet, so no before or after log baseline).
+- Unverified (`UNVERIFIED`): wait-vs-TTFB column equivalence (owner labelled the new values TTFB; same DevTools column assumed, not explicitly confirmed), cold/warm split, Vercel function log durations (no runtime logs for `/api/models` yet, so no before or after log baseline).
 - Rollback: Revert `a591439`; no DB change. Schema change: none.
