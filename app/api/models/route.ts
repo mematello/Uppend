@@ -14,21 +14,27 @@ export async function GET() {
     }
 
     const serviceSupabase = createServiceClient();
-    
-    // Fetch user's preferred model
-    const { data: profile } = await serviceSupabase
-      .from('profiles')
-      .select('preferred_model')
-      .eq('id', user.id)
-      .single();
-
-
-    // Fetch current usage for all models today
     const today = new Date().toISOString().split('T')[0];
-    const { data: usageData } = await serviceSupabase
-      .from('ai_model_usage')
-      .select('*')
-      .eq('date', today);
+
+    const [
+      { data: profile },
+      { data: usageData },
+      { data: keysData },
+    ] = await Promise.all([
+      serviceSupabase
+        .from('profiles')
+        .select('preferred_model')
+        .eq('id', user.id)
+        .single(),
+      serviceSupabase
+        .from('ai_model_usage')
+        .select('*')
+        .eq('date', today),
+      supabase
+        .from('user_api_keys')
+        .select('provider')
+        .eq('user_id', user.id),
+    ]);
 
     const usageMap = new Map();
     if (usageData) {
@@ -36,12 +42,6 @@ export async function GET() {
         usageMap.set(row.model_name, row);
       }
     }
-
-    // Fetch BYOK keys (standard client)
-    const { data: keysData } = await supabase
-      .from('user_api_keys')
-      .select('provider')
-      .eq('user_id', user.id);
 
     const userProviders = (keysData || [])
       .map((k: { provider: string }) => k.provider)
