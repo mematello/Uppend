@@ -1078,3 +1078,27 @@
 - `#61` production checks: Owner reports passed and felt faster; itemised checklist not recorded (`UNVERIFIED`).
 - Unverified (`UNVERIFIED`): Cold start attribution, Vercel log durations, AI call latency, `#61` itemised runtime checklist, and `sessionStorage` page/sort restore behavior on `/dashboard` after save (unfiled candidate).
 - Rollback: `#56`: toggle `iad1` back in the Vercel dashboard and redeploy (revert `vercel.json` only if desired). `#61`: revert merge `25d7080`. Schema change: none.
+
+## [2026-12-09] Settings first paint (#57)
+- Context: `app/(protected)/settings/page.tsx` ran four sequential awaits (`profiles`, `applications`, `resumes`, `user_api_keys`) after `getUser()`, and eagerly fetched `applications` `select('*')` on every `/settings` load solely for client-side export.
+- Decision:
+  - Parallelize `profiles`, `resumes`, and `user_api_keys` in one `Promise.all` after `getUser()` (`ff8af2d`).
+  - Remove `applications` from the server page payload and fetch export rows lazily on click in `SettingsClient` via the browser RLS client (`select(EXPORT_FIELDS, plus raw_jd for json).eq('user_id', initialProfile.id)`), guarded by `isExporting` disabling all three export buttons (`f3c2734`).
+  - Extract export row shaping into `lib/utils/export-rows.ts` (`EXPORT_FIELDS`, `buildExportRows`) with 5 unit tests in `tests/export-rows.test.ts` (`553b3ec`).
+  - Owner-approved logic exceptions: the async export handler and `buildExportRows` helper with tests; Session 32 `SettingsClient` prelude hash gate (`sha256` `be599c91...`) no longer applies because the export handler moved.
+  - Drop commit 4 (tri-state `hasLocalData`): `#danger` was never a shift source and no CLS was observed (`0, 0, 0`).
+- Measurements (owner-reported, Vercel `4d36c23` in `hnd1`, cache disabled):
+
+| Metric | Before (`hnd1`) | After (`hnd1`) | Interpretation |
+| :--- | :--- | :--- | :--- |
+| `/settings` document TTFB | `735.07`, `724.45`, `501.92 ms` (3 samples) | `766.59`, `737.64`, `694.68`, `687.51`, `489.55 ms` (5 samples) | Within run-to-run noise |
+| `/settings` document transfer size | Not captured (`UNVERIFIED`) | `14.7`, `14.6`, `14.6`, `14.6`, `14.6 kB` (5 samples) | Baseline not captured |
+| `/settings` CLS (layout shift observer) | Handoff `0.28` (code reading, not instrumented) | `0`, `0`, `0` (3 hard reloads, no shift sources) | Handoff `0.28` not reproduced |
+
+- Accepted trade-offs:
+  - A profile-less user still triggers two extra queries (`resumes`, `user_api_keys`) before the `!profile` redirect to `/onboarding`.
+  - PostgREST's default 1000-row cap applies to the lazy export fetch, same as the old server fetch.
+  - Export now requires a network round trip on click, so `"No applications to export."` appears after a fetch rather than immediately.
+  - Deferred: static top-level `xlsx` import (`SettingsClient.tsx` line 10, candidate separate issue); `resumes` `select('*')` kept (owner account has 0 resumes, narrowing `extracted_text` needs a view/RPC).
+- Unverified (`UNVERIFIED`): `/settings` document transfer size before `#57`; handoff CLS `0.28` cause and attribution; dynamic `xlsx` import effect on the 108 kB `/settings` route; `xlsx@0.18.5` advisory status; itemised local runtime checklist beyond exports.
+- Rollback: Revert merge `4d36c23`; no DB change. Schema change: none.
