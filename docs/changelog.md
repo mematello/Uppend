@@ -1,6 +1,10 @@
 # Uppend — Changelog
 
 ## [2026-12-09]
+- Merged (`#58`, merge `a5914395a725c24f507fecb22643f1f95effce5a`, parents `1775df0` and `51e9446`, pushed `1775df0..a591439`, `origin/main = main = a591439`): Branch `perf/models-parallel-58` commits `ab27525` (parallel `profiles`, `ai_model_usage`, `user_api_keys` via `Promise.all` in `app/api/models/route.ts`), `e493229` and `51e9446` (3 tests: error-result fallback, rejection to 500, parallelism).
+- Verified (`#58`, owner terminal): `diff_check_exit=0`, `tsc_exit=0`, `16` files / `188` tests (before merge and on merged `main`), `build_exit=0` (`/settings` `108 kB` / `297 kB` unchanged), ESLint net-zero (route `0` vs `0`, test file `13` vs `13` pre-existing `no-explicit-any`). Parallelism test run against `main`'s route in a temporary worktree: only that test failed (`fromCalls = ['profiles']`), the other 8 passed.
+- Production (`#58`, owner-reported, Vercel commit equals merge hash, `hnd1`): `/api/models` TTFB `609.42`, `639.85`, `466.27`, `602.62`, `389.26 ms` vs `1.04 s`, `806.89 ms`, `577.29 ms` before (median about `603` vs `807 ms`).
+- Not verified (`#58`, `UNVERIFIED`): wait-vs-TTFB column equivalence (pending owner answer), cold/warm split, Vercel function log durations (no runtime logs for `/api/models` yet, so no before or after log baseline).
 - Merged (`#56`, merges `7be6dd2` and `f4e83a1`; `#61`, merge `25d7080` of `perf/new-save-redirect-61` commits `1196117`, `cec646d`, `0b0e5b9`; `origin/main = main = 25d7080845c7efa6e43809f4145cc7bb72cea791`, owner terminal): Supersedes the `"merge pending"` and `"after-values pending"` wording on `#56` and `#61` under `2026-12-08` below.
 - Verified (`#56`, owner-reported, cache disabled, 3 samples after in `hnd1` vs 6 before in `iad1`): `/api/models` wait `1.04 s`, `806.89 ms`, `577.29 ms` (improved vs `1.11 s`–`3.29 s` before); `/settings` TTFB `735.07`, `724.45`, `501.92 ms` and `/dashboard` TTFB `710.66`, `491.97`, `705.19 ms` (within run-to-run noise).
 - Verified (`#61`, owner-reported): Production checks passed and felt faster; itemised checklist not recorded (`UNVERIFIED`).
