@@ -378,7 +378,7 @@ export default function SettingsClient({
         const headers = Object.keys(processedData[0]);
         const csvContent = [
           headers.join(','),
-          ...processedData.map(row => 
+          ...processedData.map(row =>
             headers.map(header => {
               const val = row[header];
               return `"${String(val).replace(/"/g, '""')}"`;
@@ -386,15 +386,15 @@ export default function SettingsClient({
           )
         ].join('\n');
         blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        
+
       } else if (format === 'json') {
         blob = new Blob([JSON.stringify(processedData, null, 2)], { type: 'application/json' });
-        
+
       } else if (format === 'xlsx') {
         const worksheet = xlsx.utils.json_to_sheet(processedData);
         const workbook = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(workbook, worksheet, "Applications");
-        
+
         const excelBuffer = xlsx.write(workbook, { bookType: 'xlsx', type: 'array' });
         blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       } else {
