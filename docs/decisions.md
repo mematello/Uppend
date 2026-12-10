@@ -1139,5 +1139,5 @@
 | Shared chunks | `135 kB` (`17.2`, `10.9`, `59.2`, `14.4 kB` JS; `11.7 kB` CSS; `21.7 kB` other) | `135 kB` (identical) | Identical |
 | Middleware | `94.2 kB` | `94.2 kB` | Identical |
 
-- Unverified (`UNVERIFIED`): Cause of the `+1 kB` First Load and `~7 kB` route-size growth on other routes (possible Turbopack chunk redistribution, not proven); itemised local runtime checklist (owner reports passed: XLSX download, CSV/JSON, offline XLSX click error line with buttons re-enabled, `xlsx` chunk not requested until click); production check after deploy (pending owner report); `xlsx@0.18.5` advisory status (still unchecked, no issue filed); cold-vs-warm first-click chunk-fetch latency.
+- Unverified (`UNVERIFIED`): Cause of the `+1 kB` First Load and `~7 kB` route-size growth on other routes (possible Turbopack chunk redistribution, not proven); itemised local runtime checklist (owner reports passed: XLSX download, CSV/JSON, offline XLSX click error line with buttons re-enabled, `xlsx` chunk not requested until click); production check after deploy: owner-reported passed, itemised results not recorded (UNVERIFIED); `xlsx@0.18.5` advisory status (still unchecked, no issue filed); cold-vs-warm first-click chunk-fetch latency.
 - Rollback: Revert merge `4fd7931`; no DB change. Schema change: none.
