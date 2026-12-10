@@ -1118,3 +1118,26 @@
 
 - Unverified (`UNVERIFIED`): wait-vs-TTFB column equivalence (owner labelled the new values TTFB; same DevTools column assumed, not explicitly confirmed), cold/warm split, Vercel function log durations (no runtime logs for `/api/models` yet, so no before or after log baseline).
 - Rollback: Revert `a591439`; no DB change. Schema change: none.
+
+## [2026-12-10] Dynamic xlsx import (#65)
+- Context: `app/(protected)/settings/SettingsClient.tsx` had a static top-level `import * as xlsx from 'xlsx';` (line 10), bundling `xlsx` into `/settings` (`108 kB` route / `297 kB` First Load) even though it is only used when clicking Download XLSX. Deferred from `#57`.
+- Decision: Remove `import * as xlsx from 'xlsx';` (`SettingsClient.tsx` line 10) and add `const xlsx = await import('xlsx');` as the first statement in the `format === 'xlsx'` branch of `handleExportData`, after the Supabase fetch and empty check (`36bb394`, merged as `4fd7931a6c002d02ddf21168729846532d982b53`, parents `99463e3` and `36bb394`, pushed `99463e3..4fd7931`, `origin/main = main = 4fd7931`, owner terminal). 1 insertion, 1 deletion; `package.json`, `export-rows.ts`, routes, schema, and `middleware.ts` untouched.
+- Accepted:
+  - Approved no-unit-test exception: `vitest` runs in `environment: 'node'`; `handleExportData` is not extractable without a logic change; `buildExportRows` is already covered.
+  - A failed chunk load shows the existing `"Error: <message>"` inline red line; the browser's chunk-load error text may be unhelpful; no custom copy.
+- Measurements (same-session builds, owner PowerShell, Turbopack):
+
+| Route / Bundle | Before (`main`) | After (`perf/dynamic-xlsx-65`) | Delta / Notes |
+| :--- | :--- | :--- | :--- |
+| `/settings` (route / First Load) | `108 kB` / `297 kB` | `21.4 kB` / `203 kB` | `-94 kB` First Load |
+| `/dashboard` (route / First Load) | `16.9 kB` / `206 kB` | `24.5 kB` / `207 kB` | `+1 kB` First Load (`~7 kB` route) |
+| `/new` (route / First Load) | `13.1 kB` / `202 kB` | `20.9 kB` / `203 kB` | `+1 kB` First Load (`~7 kB` route) |
+| `/applications/[id]` (route / First Load) | `11.6 kB` / `200 kB` | `19.2 kB` / `201 kB` | `+1 kB` First Load (`~7 kB` route) |
+| `/onboarding` (route / First Load) | `5.78 kB` / `195 kB` | `13.5 kB` / `196 kB` | `+1 kB` First Load (`~7 kB` route) |
+| `/login` (route / First Load) | `1.95 kB` / `192 kB` | `8.96 kB` / `192 kB` | `0 kB` First Load (`~7 kB` route) |
+| `/signup` First Load | `192 kB` | `192 kB` | `0 kB` First Load |
+| Shared chunks | `135 kB` (`17.2`, `10.9`, `59.2`, `14.4 kB` JS; `11.7 kB` CSS; `21.7 kB` other) | `135 kB` (identical) | Identical |
+| Middleware | `94.2 kB` | `94.2 kB` | Identical |
+
+- Unverified (`UNVERIFIED`): Cause of the `+1 kB` First Load and `~7 kB` route-size growth on other routes (possible Turbopack chunk redistribution, not proven); itemised local runtime checklist (owner reports passed: XLSX download, CSV/JSON, offline XLSX click error line with buttons re-enabled, `xlsx` chunk not requested until click); production check after deploy (pending owner report); `xlsx@0.18.5` advisory status (still unchecked, no issue filed); cold-vs-warm first-click chunk-fetch latency.
+- Rollback: Revert merge `4fd7931`; no DB change. Schema change: none.
