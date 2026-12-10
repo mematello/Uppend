@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation';
 import ResumePreviewModal from "../../../components/ResumePreviewModal";
 import ResumeUploader from "../../../components/ResumeUploader";
 import { updatePreferredProvider, saveApiKey, deleteApiKey } from './actions';
-import * as xlsx from 'xlsx';
 import { getApplications } from '../../../lib/local/applications';
 import { ClearLocalDataButton } from '../../../components/ClearLocalDataButton';
 import { Alert } from '../../../components/ui/Alert';
@@ -391,6 +390,7 @@ export default function SettingsClient({
         blob = new Blob([JSON.stringify(processedData, null, 2)], { type: 'application/json' });
 
       } else if (format === 'xlsx') {
+        const xlsx = await import('xlsx');
         const worksheet = xlsx.utils.json_to_sheet(processedData);
         const workbook = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(workbook, worksheet, "Applications");
