@@ -1141,3 +1141,27 @@
 
 - Unverified (`UNVERIFIED`): Cause of the `+1 kB` First Load and `~7 kB` route-size growth on other routes (possible Turbopack chunk redistribution, not proven); itemised local runtime checklist (owner reports passed: XLSX download, CSV/JSON, offline XLSX click error line with buttons re-enabled, `xlsx` chunk not requested until click); production check after deploy: owner-reported passed, itemised results not recorded (UNVERIFIED); `xlsx@0.18.5` advisory status (still unchecked, no issue filed); cold-vs-warm first-click chunk-fetch latency.
 - Rollback: Revert merge `4fd7931`; no DB change. Schema change: none.
+
+## [2026-12-13] Dashboard column projection (#59)
+- Context: `lib/cache/applications.ts` (`getCachedApplications`) ran `select('*')` on `applications`, while the dashboard client only reads 10 columns. On the owner's 217-row dataset, `/dashboard` shipped unused columns (such as `notes`, `interview_notes`, `tech_stack`, `extraction_confidence`, `user_id`, `raw_jd`) in the RSC flight payload.
+- Decision:
+  - Defined `DASHBOARD_COLUMNS` (`as const satisfies readonly (keyof Application)[]`: `id`, `company_name`, `role`, `status`, `date_applied`, `role_fit`, `culture_fit`, `priority`, `job_link`, `created_at`) and `DashboardApplication = Pick<Application, typeof DASHBOARD_COLUMNS[number]>` in `lib/types.ts` as the single source of truth.
+  - Updated `getCachedApplications` (`lib/cache/applications.ts`) to `.select(DASHBOARD_COLUMNS.join(','))` and return `Promise<DashboardApplication[]>`, and narrowed `app/(protected)/dashboard/page.tsx`, `DashboardClient.tsx`, `streaks.ts` (three exports), `heatmap.ts` (`generateMonthGrid`), and `ActivityHeatmapDropdown.tsx` (`Props`) so `tsc` enforces the projection at compile time.
+  - Renamed `unstable_cache` `keyParts` from ``[`applications-${userId}`]`` to ``[`applications-dashboard-${userId}`]`` so old full-row cache entries are not read, while keeping `tags: [`applications-${userId}`]`, `revalidate: 60`, `.eq('user_id', userId)`, `.order('created_at', { ascending: false })`, and the service client unchanged so `revalidateTag` in the three mutation routes still matches.
+  - Left the cron route (already casts partial rows `as Application`) and local mode (IndexedDB, `lib/data-source.ts`, `lib/local`) untouched.
+- Accepted:
+  - `data as unknown as DashboardApplication[]` cast in `lib/cache/applications.ts` (untyped Supabase client returns `GenericStringError[]` for a runtime `select` string, `TS2352`; accepted trade-off since the column string and `DashboardApplication` type derive from one `const` and the string is pinned by `tests/dashboard-columns.test.ts`).
+  - The 25% resource-size reduction threshold set in planning was a planning heuristic chosen before the fixed part of the page was known; it was narrowly missed at 23.4% and was not relaxed after the fact (the issue's own "Done when" criterion of recording before/after payload sizes is met, and all 10 projected columns are read so projection alone cannot go further).
+  - All rows are still shipped to the client for search, sort, streak, goal, and heatmap; a smaller payload requires server-side paging or a separate stats payload (feature-sized, unfiled).
+- Measurements (owner-reported, production, 217 rows, cache disabled):
+  | Metric | Before | After | Delta |
+  | :--- | :--- | :--- | :--- |
+  | `/dashboard` document resource size | `244 kB` (x3), `243 kB` (x2) | `187 kB` (x5) | `-57 kB` (~`-23.4%`) |
+  | `/dashboard` transferred size | `52.6 kB` (`52.1` once) | `34.1 kB` (`33.9` once) | ~`-35%` |
+  | `/dashboard` TTFB median (5 samples) | ~`516 ms` (`516.03`, `557.04`, `563.12`, `380.64`, `343.98`) | ~`537 ms` (`775.68`, `729.70`, `537.02`, `521.30`, `419.60`) | Within noise |
+  | Settings -> Dashboard `_rsc` size (3 samples) | `37.7 kB` (x3) | `25.1`, `25.3 kB` (first `2.1 kB`, cause `UNVERIFIED`) | — |
+  | Settings -> Dashboard `_rsc` TTFB median (3 samples, not gated) | ~`335 ms` (`451.21`, `263.36`, `335.01`) | ~`504 ms` (`516.42`, `320.53`, `503.90`) | — |
+  - DevTools console diagnostic on deployed page: total `187,359` chars, scripts `122,488`, flight (RSC) `120,417`, `nonScript` `64,871`, `company_name` occurrences `217` (rows serialized once; about `555` chars per row at most for the flight payload).
+- Unverified: Vercel deployment commit hash equals `9577ef2` (owner reported deployments cleared, hash not pasted); itemised results of the 10-item functional checklist (owner reports all pass, stats match on two accounts, before-values observed not pasted); cold-start timing after the cache-key change; cause of the `2.1 kB` `_rsc` sample; composition of the `65 kB` server-rendered HTML; post-merge `npm run build` (post-merge gate was `tsc` + tests, merged tree equals built branch tip).
+- Rollback: revert merge `9577ef2`.
+- Schema change: none.
