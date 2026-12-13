@@ -1,16 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockSelect = vi.fn();
-const mockEq = vi.fn();
-const mockOrder = vi.fn();
-
-const mockUnstableCache = vi.fn(
-  (
-    fn: () => Promise<unknown>,
-    _keyParts?: string[],
-    _options?: { tags?: string[]; revalidate?: number | false }
-  ) => () => fn()
-);
+const { mockSelect, mockEq, mockOrder, mockUnstableCache } = vi.hoisted(() => ({
+  mockSelect: vi.fn(),
+  mockEq: vi.fn(),
+  mockOrder: vi.fn(),
+  mockUnstableCache: vi.fn(
+    (
+      fn: () => Promise<unknown>,
+      _keyParts?: string[],
+      _options?: { tags?: string[]; revalidate?: number | false }
+    ) => () => fn()
+  ),
+}));
 
 vi.mock('next/cache', () => ({
   unstable_cache: mockUnstableCache,
