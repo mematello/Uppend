@@ -18,7 +18,7 @@ export function getLocalYearMonth(date: Date, timezone: string | null): { year: 
 }
 
 export function generateMonthGrid(
-  applications: Application[],
+  applications: Pick<Application, 'created_at'>[],
   year: number,
   month: number, // 0-indexed (0 = Jan, 11 = Dec)
   timezone: string | null

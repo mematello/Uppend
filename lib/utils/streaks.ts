@@ -14,7 +14,7 @@ function isWeekend(dateStr: string): boolean {
   return day === 0 || day === 6; // 0 is Sunday, 6 is Saturday
 }
 
-export function getStreakStatus(applications: Application[], timezone: string | null): StreakStatus {
+export function getStreakStatus(applications: Pick<Application, 'created_at'>[], timezone: string | null): StreakStatus {
   if (!applications || applications.length === 0) return { status: 'none', count: 0 };
   
   const todayDateStr = formatToLocalDate(new Date(), timezone);
@@ -94,7 +94,7 @@ export function getStreakStatus(applications: Application[], timezone: string | 
   return { status, count: streak };
 }
 
-export function getGoalProgress(applications: Application[], timezone: string | null, goalTarget: number): { count: number; goal: number; met: boolean } {
+export function getGoalProgress(applications: Pick<Application, 'created_at'>[], timezone: string | null, goalTarget: number): { count: number; goal: number; met: boolean } {
   if (!applications || applications.length === 0) return { count: 0, goal: goalTarget, met: goalTarget <= 0 };
   
   const todayDateStr = formatToLocalDate(new Date(), timezone);
@@ -114,7 +114,7 @@ export function getGoalProgress(applications: Application[], timezone: string | 
   return { count, goal: goalTarget, met: count >= goalTarget };
 }
 
-export function getWeeklyCount(applications: Application[], timezone: string | null): number {
+export function getWeeklyCount(applications: Pick<Application, 'created_at'>[], timezone: string | null): number {
   if (!applications || applications.length === 0) return 0;
   
   const now = new Date();

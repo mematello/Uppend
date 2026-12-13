@@ -7,7 +7,7 @@ import Link from 'next/link';
 import LogoutButton from '../../../components/LogoutButton';
 import { ThemeToggle } from '../../../components/ThemeToggle';
 import { Settings, Plus } from 'lucide-react';
-import { Application } from '../../../lib/types';
+import { DashboardApplication } from '../../../lib/types';
 import Image from 'next/image';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import MobileNavMenu from '../../../components/MobileNavMenu';
@@ -17,7 +17,7 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   let firstName = 'Guest';
-  let applications: Application[] = [];
+  let applications: DashboardApplication[] = [];
   let profile = null;
 
   const quote = getCachedQuoteOfTheDay();
