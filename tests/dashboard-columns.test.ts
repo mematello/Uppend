@@ -4,13 +4,13 @@ const { mockSelect, mockEq, mockOrder, mockUnstableCache } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockEq: vi.fn(),
   mockOrder: vi.fn(),
-  mockUnstableCache: vi.fn(
+  mockUnstableCache: vi.fn<
     (
       fn: () => Promise<unknown>,
-      _keyParts?: string[],
-      _options?: { tags?: string[]; revalidate?: number | false }
-    ) => () => fn()
-  ),
+      keyParts?: string[],
+      options?: { tags?: string[]; revalidate?: number | false }
+    ) => () => Promise<unknown>
+  >((fn) => () => fn()),
 }));
 
 vi.mock('next/cache', () => ({
