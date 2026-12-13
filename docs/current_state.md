@@ -35,6 +35,7 @@
 - **Email & Streak Architecture**: Automated streak tracking, at-risk/loss notifications, 14-day inactivity re-engagement flow via action tokens, and Gmail SMTP delivery.
 
 ## 2. Open / blocking
+- **Security triage (issue `#66`, Backlog)**: Filed by owner on 2026-12-13 via `gh` with label `tech-debt`, added to Project 2 (fields set by owner: Area `DB-Security`, Size `M`, Urgency `Medium`, Status `Backlog`). Origin: owner observed Supabase auth cookies (`sb-*-auth-token`) readable through `document.cookie` on `localhost` and `mkro-uppend.vercel.app`, with `HttpOnly` and `Secure` unchecked and `SameSite=Lax` in DevTools (owner-reported). Triage from code in session (not yet verified against the installed package): `lib/data-source.ts` and the Settings export call the browser Supabase client with RLS, so the browser must read the session from cookies, and `HttpOnly` would make those calls run as `anon`, which has no table grants since 2026-12-05; this matches the expected `@supabase/ssr` default (`UNVERIFIED` until Step 0). Preliminary severity Informational/Low; no immediate fix; no CSP or security headers are documented (`UNVERIFIED`, likelier real gap). Phase 1 is read-only (cookie defaults in the installed package, `HEAD`-request header check, XSS sinks, API route auth and scoping, cron auth when `CRON_SECRET` is unset, resume/upload handling, storage bucket policies via owner-run SQL, email escaping, AI quota abuse, `npm audit` and the `xlsx@0.18.5` advisory). No code, schema, Supabase setting, or env change is authorised by the issue.
 - **`/api/models` `ai_model_usage` `select('*')` narrowing and moving `profiles` to the RLS client (unfiled candidates, out of scope for `#58`)**.
 - **`/api/models` runtime log baseline not captured (`UNVERIFIED`)**: No Vercel runtime logs for `/api/models` yet, so no before or after log baseline exists.
 - **Unattributed `+1 kB` First Load and `~7 kB` route-size growth on other routes after `#65` (`UNVERIFIED`)**: After dynamic `xlsx` import in `SettingsClient.tsx`, Turbopack builds showed `/dashboard` `206` → `207 kB` (`16.9` → `24.5 kB` route), `/new` `202` → `203 kB` (`13.1` → `20.9 kB`), `/applications/[id]` `200` → `201 kB` (`11.6` → `19.2 kB`), `/onboarding` `195` → `196 kB` (`5.78` → `13.5 kB`), `/login` (`1.95` → `8.96 kB` route) and `/signup` `192` → `192 kB`, while shared chunks (`135 kB`) and Middleware (`94.2 kB`) were identical; cause `UNVERIFIED` (possible Turbopack chunk redistribution, not proven). Also `UNVERIFIED`: cold-vs-warm first-click `xlsx` chunk-fetch latency. On the `#59` branch-tip build, `/privacy` and `/terms` also showed `130 kB` vs `129 kB` recorded in Session 34 (the `#59` branch does not touch them; joins this unattributed `+1 kB` candidate).
@@ -107,17 +108,18 @@
 
 ## 3. Next steps, priority order
 
-1. **Remaining performance & infra backlog**:
+1. **Security triage `#66`**: Read-only Step 0 first, then a severity-ranked report; follow-up issues only after owner approval.
+2. **Remaining performance & infra backlog**:
    - `#60`: Duplicate `auth.getUser()` calls across `middleware.ts` and protected routes (needs owner approval; check whether `getClaims()` is viable).
    - `#62`: CI setup.
    - `#63`: Hosting research.
    - `#64`: `signOut` 403 (`user_not_found` after account deletion).
-2. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
+3. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
    - Add `metadataBase` to root metadata and create default OG image.
    - Decide on `scratch/run-tests.ts`.
-3. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
+4. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
 
 ## 4. Future plans (not yet scoped)
 
