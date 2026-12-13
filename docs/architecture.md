@@ -42,6 +42,7 @@ lib/
   ai/models.ts          → Model selection, fallback, and error-parsing logic
   ai/guard.ts           → Pre-filter heuristic scanning for AI prompt injection defense
   ai/alerting.ts        → Operator alerting for AI model exhaustion and deprecation
+  cache/                → Server-side unstable_cache wrappers (applications.ts, quotes.ts)
   supabase/             → Browser / server / service-role Supabase clients
   local/                → IndexedDB adapters (`db.ts`, `applications.ts`) for local-mode
   data-source.ts        → Data abstraction layer routing between Supabase and IndexedDB
@@ -62,6 +63,7 @@ scripts/
 
 ## Key conventions
 - **State & Data Access**: Next.js App Router conventions with Server Components where possible.
+- **Dashboard cached query projection**: `lib/cache/applications.ts` selects only `DASHBOARD_COLUMNS` (`lib/types.ts`), the cache `keyParts` are `applications-dashboard-` + `userId`, `tags` stay `applications-` + `userId` and are revalidated by the three mutation routes, consumers use `DashboardApplication` or `Pick<Application, 'created_at'>`, and local mode is unaffected.
 - **Local-Mode Abstraction**: A unified data-source layer (`lib/data-source.ts`) handles transparent routing to either Supabase or IndexedDB based on authentication state.
 - **Security & RLS**: All Supabase tables use Row Level Security (RLS) scoping data to `auth.uid()`. `users`, `system_events`, `system_alerts_state`, and `action_tokens` have RLS enabled with no policies (blocking client access without explicit deny-all policies) and no client grants. Client roles (`anon`, `authenticated`) are revoked by default via `20261205000000` / `20261205000001` and granted only the minimum table privileges the app requires; every migration creating objects in `public` must explicitly revoke from `anon, authenticated` and grant only what is needed.
 - **Free Tier Restrictions**: Increments and decrements of `free_ai_uses_remaining` are handled exclusively via the `decrement_free_ai_uses` RPC. A Postgres trigger (`protect_free_ai_uses`) prevents client resets.
