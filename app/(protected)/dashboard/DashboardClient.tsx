@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronUp, ChevronDown, Search, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { Application } from '../../../lib/types';
+import { DashboardApplication } from '../../../lib/types';
 import { fetchApplications, updateApplicationStatus } from '../../../lib/data-source';
 import { getStreakStatus, getGoalProgress, getWeeklyCount } from '../../../lib/utils/streaks';
 import { formatToLocalDate } from '../../../lib/utils/dates';
@@ -26,9 +26,9 @@ const STATUS_COLORS: Record<string, string> = {
   ghosted: "chip-ghosted",
 };
 
-export default function DashboardClient({ initialApplications, isLocal, timezone, accountCreatedAt, dailyGoal = 5, quote }: { initialApplications: Application[], isLocal?: boolean, timezone?: string | null, accountCreatedAt?: string | null, dailyGoal?: number, quote?: { text: string; author: string } | null }) {
+export default function DashboardClient({ initialApplications, isLocal, timezone, accountCreatedAt, dailyGoal = 5, quote }: { initialApplications: DashboardApplication[], isLocal?: boolean, timezone?: string | null, accountCreatedAt?: string | null, dailyGoal?: number, quote?: { text: string; author: string } | null }) {
   const router = useRouter();
-  const [applications, setApplications] = useState<Application[]>(initialApplications);
+  const [applications, setApplications] = useState<DashboardApplication[]>(initialApplications);
   const [filter, setFilter] = useState<string>("Active");
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -172,8 +172,8 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
   
   // Derived state: Sort
   const sortedApps = [...filteredApps].sort((a, b) => {
-    let valA = a[sortField as keyof Application];
-    let valB = b[sortField as keyof Application];
+    let valA = a[sortField as keyof DashboardApplication];
+    let valB = b[sortField as keyof DashboardApplication];
 
     if (sortField === 'fit') {
       const diff = compareNullsLast(

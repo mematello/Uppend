@@ -4,7 +4,7 @@ import { generateMonthGrid, getLocalYearMonth } from '../../../lib/utils/heatmap
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Props {
-  applications: Application[];
+  applications: Pick<Application, 'created_at'>[];
   accountCreatedAt: string | null;
   timezone: string | null;
 }
