@@ -47,6 +47,9 @@ export interface Application {
   updated_at: string;
 }
 
+export const DASHBOARD_COLUMNS = ['id','company_name','role','status','date_applied','role_fit','culture_fit','priority','job_link','created_at'] as const satisfies readonly (keyof Application)[];
+export type DashboardApplication = Pick<Application, typeof DASHBOARD_COLUMNS[number]>;
+
 export interface Resume {
   id: string;
   user_id: string;
