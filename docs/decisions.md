@@ -1165,3 +1165,19 @@
 - Unverified: Vercel deployment commit hash equals `9577ef2` (owner reported deployments cleared, hash not pasted); itemised results of the 10-item functional checklist (owner reports all pass, stats match on two accounts, before-values observed not pasted); cold-start timing after the cache-key change; cause of the `2.1 kB` `_rsc` sample; composition of the `65 kB` server-rendered HTML; post-merge `npm run build` (post-merge gate was `tsc` + tests, merged tree equals built branch tip).
 - Rollback: revert merge `9577ef2`.
 - Schema change: none.
+
+## [2026-12-14] Security assessment (#66) & Next.js / dependency patch (#67)
+- Context: Issue `#66` conducted a read-only security inventory on `ac39f23` covering cookie defaults, security headers, API/auth routes, cron/env/quota/size limits, XSS/email/export sinks, migrations/RLS/grants, and `npm audit`. Issue `#67` patched `next` and `eslint-config-next` from `15.5.20` to `15.5.29` and applied non-breaking dependency security fixes without `--force` or `--legacy-peer-deps`.
+- Decision:
+  - Cookie decision (`#66`): Accepted with no change. `@supabase/ssr` `0.12.3` defaults are `httpOnly: false` and `sameSite: "lax"`. The browser Supabase client needs to read the session, so `HttpOnly` is not enabled. `Secure` flag was not added; HSTS with preload was observed on production.
+  - Follow-ups filed from `#66`: `#67` (Next.js and non-breaking dependency patch), `#68` (quota hardening), `#69` (storage hardening), `#70` (nodemailer), `#71` (cron, email, and export hardening), `#72` (security headers).
+  - `#67` upgrade: Updated `next` and `eslint-config-next` from `15.5.20` to `15.5.29` (`--save-exact`) and ran `npm audit fix` without `--force`, modifying only `package.json` and `package-lock.json` (commits `c28f58b` and `eaffd66` for LF restore after `c28f58b` stored CRLF; merged as `a622acb1784f1c46ee58743230bb1c1b36b31914`, parents `ac39f23` and `eaffd66`, pushed `ac39f23..a622acb`).
+  - Gates (owner terminal on merged `main`): `npm ci` exit 0, `tsc` exit 0, `npm test` 17 files / 192 tests passed, `git diff --check` exit 0, both files `i/lf`. Branch build exit 0 at `c28f58b`: `/settings` First Load `203` to `204 kB`, `/dashboard` route `24.5` to `24.6 kB` and First Load `207 kB`, shared `135 kB`, Middleware `94.2 kB`.
+  - Production `npm audit --omit=dev`: reduced from `11` to `4` vulnerabilities.
+- Accepted trade-offs:
+  - `@supabase/ssr` cookie defaults (`httpOnly: false`, `sameSite: "lax"`) accepted as required by browser client session access.
+  - Remaining production audit findings: `nodemailer` (tracked in `#70`; no major upgrade in `#67`), `xlsx` (accepted, write-only), and `postcss` bundled in `next`.
+  - `579` lines in `package-lock.json` still reference `registry.npmmirror.com`.
+- Unverified (`UNVERIFIED`): Deployment commit hash, itemised smoke test (owner reports production works), and production dashboard after-measurement.
+- Rollback: `git revert -m 1 a622acb`.
+- Schema change: none.
