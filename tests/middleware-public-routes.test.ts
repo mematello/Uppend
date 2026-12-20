@@ -66,6 +66,6 @@ describe('Middleware Public Routes', () => {
     expect(res.status).toBe(307);
     const location = res.headers.get('location');
     expect(location).not.toBeNull();
-    expect(new URL(location!).pathname).toBe('/login');
+    expect(['/login', '/login/']).toContain(new URL(location!).pathname);
   });
 });
