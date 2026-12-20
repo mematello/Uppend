@@ -372,6 +372,8 @@ declare
   v_priority_text text;
   v_resume_version text;
   v_cover_letter_sent boolean;
+  v_role_fit_num numeric;
+  v_culture_fit_num numeric;
   v_role_fit smallint;
   v_culture_fit smallint;
   v_rejection_reason text;
@@ -426,7 +428,12 @@ begin
 
       if jsonb_typeof(v_item->'date_applied') = 'string'
          and (v_item->>'date_applied') ~ '^\d{4}-\d{2}-\d{2}' then
-        v_date_applied := substring(v_item->>'date_applied' from 1 for 10)::date;
+        begin
+          v_date_applied := substring(v_item->>'date_applied' from 1 for 10)::date;
+        exception
+          when others then
+            v_date_applied := null;
+        end;
       else
         v_date_applied := null;
       end if;
@@ -463,19 +470,23 @@ begin
         v_priority := null;
       end if;
 
-      if jsonb_typeof(v_item->'role_fit') = 'number'
-         and (v_item->>'role_fit')::numeric between 1 and 5 then
-        v_role_fit := round((v_item->>'role_fit')::numeric)::smallint;
-      else
-        v_role_fit := null;
-      end if;
+      v_role_fit_num := case
+        when jsonb_typeof(v_item->'role_fit') = 'number' then (v_item->>'role_fit')::numeric
+        else null
+      end;
+      v_role_fit := case
+        when v_role_fit_num between 1 and 5 then round(v_role_fit_num)::smallint
+        else null
+      end;
 
-      if jsonb_typeof(v_item->'culture_fit') = 'number'
-         and (v_item->>'culture_fit')::numeric between 1 and 5 then
-        v_culture_fit := round((v_item->>'culture_fit')::numeric)::smallint;
-      else
-        v_culture_fit := null;
-      end if;
+      v_culture_fit_num := case
+        when jsonb_typeof(v_item->'culture_fit') = 'number' then (v_item->>'culture_fit')::numeric
+        else null
+      end;
+      v_culture_fit := case
+        when v_culture_fit_num between 1 and 5 then round(v_culture_fit_num)::smallint
+        else null
+      end;
 
       if jsonb_typeof(v_item->'cover_letter_sent') = 'boolean' then
         v_cover_letter_sent := (v_item->>'cover_letter_sent')::boolean;
@@ -492,14 +503,24 @@ begin
 
       if jsonb_typeof(v_item->'next_action_date') = 'string'
          and (v_item->>'next_action_date') ~ '^\d{4}-\d{2}-\d{2}' then
-        v_next_action_date := substring(v_item->>'next_action_date' from 1 for 10)::date;
+        begin
+          v_next_action_date := substring(v_item->>'next_action_date' from 1 for 10)::date;
+        exception
+          when others then
+            v_next_action_date := null;
+        end;
       else
         v_next_action_date := null;
       end if;
 
       if jsonb_typeof(v_item->'created_at') = 'string'
          and char_length(trim(v_item->>'created_at')) > 0 then
-        v_created_at := least((v_item->>'created_at')::timestamptz, now());
+        begin
+          v_created_at := least((v_item->>'created_at')::timestamptz, now());
+        exception
+          when others then
+            v_created_at := now();
+        end;
       else
         v_created_at := now();
       end if;
