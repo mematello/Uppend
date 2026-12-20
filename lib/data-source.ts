@@ -1,5 +1,5 @@
 import { User } from '@supabase/supabase-js';
-import { Application } from './types';
+import { Application, ApplicationArchive, ApplicationArchiveMeta, RestoreResult } from './types';
 import * as localApp from './local/applications';
 import { createClient } from './supabase/client';
 
@@ -108,4 +108,65 @@ export async function fetchApplicationById(user: User | null, id: string): Promi
     const localData = await localApp.getApplicationById(id);
     return localData as Application | null;
   }
+}
+
+const ARCHIVE_AUTH_ERROR = 'Archives need an account for now. Local Mode support is coming.';
+
+function requireArchiveSignedIn(signedIn: boolean): void {
+  if (!signedIn) {
+    throw new Error(ARCHIVE_AUTH_ERROR);
+  }
+}
+
+export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchiveMeta[]> {
+  requireArchiveSignedIn(signedIn);
+  const res = await fetch('/api/archives');
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch archives');
+  return (result.data ?? []) as ApplicationArchiveMeta[];
+}
+
+export async function fetchArchiveById(signedIn: boolean, id: string): Promise<ApplicationArchive | null> {
+  requireArchiveSignedIn(signedIn);
+  const res = await fetch(`/api/archives/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch archive');
+  return result.data as ApplicationArchive;
+}
+
+export async function createArchive(
+  signedIn: boolean,
+  name: string,
+  ids: string[] | null,
+  remove: boolean = false
+): Promise<ApplicationArchiveMeta> {
+  requireArchiveSignedIn(signedIn);
+  const res = await fetch('/api/archives', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, ...(ids !== null ? { ids } : {}), remove }),
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to create archive');
+  return result.data as ApplicationArchiveMeta;
+}
+
+export async function restoreArchive(signedIn: boolean, id: string): Promise<RestoreResult> {
+  requireArchiveSignedIn(signedIn);
+  const res = await fetch(`/api/archives/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to restore archive');
+  return result.data as RestoreResult;
+}
+
+export async function deleteArchive(signedIn: boolean, id: string): Promise<void> {
+  requireArchiveSignedIn(signedIn);
+  const res = await fetch(`/api/archives/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to delete archive');
 }

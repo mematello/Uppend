@@ -54,6 +54,8 @@ export async function middleware(request: NextRequest) {
     url.pathname === '/privacy' ||
     url.pathname === '/dashboard' ||
     url.pathname === '/new' ||
+    url.pathname === '/archives' ||
+    /^\/archives\/[a-zA-Z0-9-_]+$/.test(url.pathname) ||
     /^\/applications\/[a-zA-Z0-9-_]+$/.test(url.pathname) ||
     url.pathname.startsWith('/auth/callback') ||
     url.pathname.startsWith('/api/cron') ||
