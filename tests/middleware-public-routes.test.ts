@@ -43,4 +43,29 @@ describe('Middleware Public Routes', () => {
     expect(location).not.toBeNull();
     expect(new URL(location!).pathname).toBe('/login');
   });
+
+  it.each([
+    '/archives',
+    '/archives/abc-123',
+  ])('allows unauthenticated %s through as public route', async (pathname) => {
+    const req = new NextRequest(`http://localhost${pathname}`);
+    const res = await middleware(req);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it.each([
+    '/archives/',
+    '/archivesx',
+    '/archives/a/b',
+  ])('redirects unauthenticated %s to /login', async (pathname) => {
+    const req = new NextRequest(`http://localhost${pathname}`);
+    const res = await middleware(req);
+
+    expect(res.status).toBe(307);
+    const location = res.headers.get('location');
+    expect(location).not.toBeNull();
+    expect(new URL(location!).pathname).toBe('/login');
+  });
 });

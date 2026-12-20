@@ -65,6 +65,12 @@ export default async function DashboardPage() {
 
         <div className="hidden sm:flex items-center gap-1 sm:gap-2">
           <ThemeToggle label="Theme" />
+          <Link
+            href="/archives"
+            className="font-label text-xs uppercase tracking-wider text-muted-ink hover:text-ink min-h-[44px] min-w-[44px] px-2 inline-flex items-center justify-center transition-colors focus-ink"
+          >
+            Archives
+          </Link>
           {user && (
             <Link
               href="/settings"

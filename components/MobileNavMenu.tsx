@@ -66,6 +66,14 @@ export default function MobileNavMenu({ isLoggedIn }: { isLoggedIn: boolean }) {
           Theme
         </button>
 
+        <Link
+          href="/archives"
+          onClick={() => setOpen(false)}
+          className="w-full min-h-[44px] px-4 flex items-center font-label text-xs uppercase tracking-wider text-ink hover:bg-row-hover border-b border-hairline last:border-b-0 transition-colors focus-ink"
+        >
+          Archives
+        </Link>
+
         {isLoggedIn && (
           <Link
             href="/settings"
