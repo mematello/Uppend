@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { createClient } from '../../../lib/supabase/server';
 import { archiveCreateSchema, mapArchiveRpcError } from '../../../lib/utils/archive-schemas';
 
@@ -16,7 +17,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('application_archives')
-      .select('id, name, item_count, created_at')
+      .select('id, name, item_count, size_bytes, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false });
 
@@ -59,12 +60,17 @@ export async function POST(req: Request) {
     const { data, error } = await supabase.rpc('create_application_archive', {
       p_name: parsed.data.name,
       p_ids: parsed.data.ids ?? null,
+      p_remove: parsed.data.remove ?? false,
     });
 
     if (error) {
       console.error('[Archives API] create_application_archive error:', error);
       const mapped = mapArchiveRpcError(error.message);
       return NextResponse.json({ error: mapped.error }, { status: mapped.status });
+    }
+
+    if (data && typeof data === 'object' && (data as { removed?: unknown }).removed === true) {
+      revalidateTag(`applications-${user.id}`);
     }
 
     return NextResponse.json({ data }, { status: 201 });

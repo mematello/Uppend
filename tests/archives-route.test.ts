@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { revalidateTag } from 'next/cache';
 import { GET as listArchives, POST as createArchive } from '../app/api/archives/route';
 import { GET as getArchive, DELETE as deleteArchive } from '../app/api/archives/[id]/route';
 import { POST as importArchive } from '../app/api/archives/import/route';
@@ -8,6 +9,10 @@ import { createClient } from '../lib/supabase/server';
 
 vi.mock('../lib/supabase/server', () => ({
   createClient: vi.fn(),
+}));
+
+vi.mock('next/cache', () => ({
+  revalidateTag: vi.fn(),
 }));
 
 const VALID_UUID = '123e4567-e89b-12d3-a456-426614174000';
@@ -44,6 +49,7 @@ describe('Archives API Routes', () => {
         name: 'Q4 Batch',
         item_count: 2,
         created_at: '2026-12-20T00:00:00.000Z',
+        removed: false,
       },
       error: null,
     });
@@ -84,9 +90,8 @@ describe('Archives API Routes', () => {
     } as unknown as Awaited<ReturnType<typeof createClient>>);
   });
 
-  it('does not import revalidateTag in any archive route', () => {
+  it('does not import revalidateTag in [id] or import routes', () => {
     const routeFiles = [
-      'app/api/archives/route.ts',
       'app/api/archives/[id]/route.ts',
       'app/api/archives/import/route.ts',
     ];
@@ -138,7 +143,7 @@ describe('Archives API Routes', () => {
   });
 
   describe('GET /api/archives', () => {
-    it('selects metadata only (never items) and scopes to user_id', async () => {
+    it('selects metadata with size_bytes (never items) and scopes to user_id', async () => {
       const res = await listArchives();
       expect(res.status).toBe(200);
       expect(mockFrom).toHaveBeenCalledWith('application_archives');
@@ -148,13 +153,14 @@ describe('Archives API Routes', () => {
       expect(selectedCols).toContain('id');
       expect(selectedCols).toContain('name');
       expect(selectedCols).toContain('item_count');
+      expect(selectedCols).toContain('size_bytes');
       expect(selectedCols).toContain('created_at');
       expect(mockEqCalls).toContainEqual(['user_id', USER_ID]);
     });
   });
 
   describe('POST /api/archives', () => {
-    it('passes p_name and p_ids to create_application_archive rpc and returns 201', async () => {
+    it('passes p_name, p_ids, and p_remove=false by default without revalidating tag', async () => {
       const res = await createArchive(
         makeJsonRequest('http://localhost/api/archives', {
           name: 'Q4 Batch',
@@ -165,7 +171,36 @@ describe('Archives API Routes', () => {
       expect(mockRpc).toHaveBeenCalledWith('create_application_archive', {
         p_name: 'Q4 Batch',
         p_ids: [VALID_UUID],
+        p_remove: false,
       });
+      expect(revalidateTag).not.toHaveBeenCalled();
+    });
+
+    it('passes p_remove=true and calls revalidateTag when removed is true', async () => {
+      mockRpc.mockResolvedValueOnce({
+        data: {
+          id: VALID_UUID,
+          name: 'Q4 Batch',
+          item_count: 2,
+          created_at: '2026-12-20T00:00:00.000Z',
+          removed: true,
+        },
+        error: null,
+      });
+
+      const res = await createArchive(
+        makeJsonRequest('http://localhost/api/archives', {
+          name: 'Q4 Batch',
+          remove: true,
+        })
+      );
+      expect(res.status).toBe(201);
+      expect(mockRpc).toHaveBeenCalledWith('create_application_archive', {
+        p_name: 'Q4 Batch',
+        p_ids: null,
+        p_remove: true,
+      });
+      expect(revalidateTag).toHaveBeenCalledWith(`applications-${USER_ID}`);
     });
 
     it.each([
@@ -173,9 +208,11 @@ describe('Archives API Routes', () => {
       { code: 'invalid_name', status: 400 },
       { code: 'invalid_items', status: 400 },
       { code: 'empty_archive', status: 400 },
+      { code: 'archive_not_found', status: 404 },
       { code: 'archive_limit', status: 409 },
       { code: 'item_limit', status: 413 },
       { code: 'archive_too_large', status: 413 },
+      { code: 'storage_limit', status: 413 },
     ])('maps RPC error $code to HTTP $status', async ({ code, status }) => {
       mockRpc.mockResolvedValueOnce({ data: null, error: { message: code } });
       const res = await createArchive(
@@ -227,8 +264,8 @@ describe('Archives API Routes', () => {
   });
 
   describe('POST /api/archives/import', () => {
-    it('returns 413 when raw body exceeds 3 MB before JSON.parse', async () => {
-      const oversized = 'x'.repeat(3 * 1024 * 1024 + 1);
+    it('returns 413 when raw body exceeds 4 MB before JSON.parse', async () => {
+      const oversized = 'x'.repeat(4 * 1024 * 1024 + 1);
       const req = new Request('http://localhost/api/archives/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '../../../../lib/supabase/server';
 import { archiveImportSchema, mapArchiveRpcError } from '../../../../lib/utils/archive-schemas';
 
-const MAX_IMPORT_BODY_BYTES = 3 * 1024 * 1024;
+// Keep below Vercel's 4.5 MB serverless request body limit
+const MAX_IMPORT_BODY_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
