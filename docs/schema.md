@@ -110,6 +110,19 @@ Tokens for re-engagement email actions (e.g., snooze, found_job).
 - `consumed_at` (TIMESTAMPTZ, verified via `20260920212200_reengagement_feature.sql:13`)
 - **Privileges (Live DB)**: Client roles revoked by migration `20261204000000` (applied by owner 2026-12-04); ACL verified: `postgres` and `service_role` only (the extra `MAINTAIN` entry appears in the ACL listing); `has_table_privilege` false for `anon` and `authenticated`; RLS enabled, no policies.
 
+### `application_archives`
+Stores user-named JSON snapshots of archived job applications (`20261220000000_application_archives.sql` and `20261220000100_archive_lossless_restore.sql`, owner-applied).
+- `id` (UUID, Primary Key, Default `gen_random_uuid()`)
+- `user_id` (UUID, NOT NULL, References `auth.users(id)` ON DELETE CASCADE)
+- `name` (TEXT, NOT NULL, CHECK `char_length(name) between 1 and 60`)
+- `items` (JSONB, NOT NULL, CHECK `jsonb_typeof(items) = 'array'`)
+- `item_count` (INT, NOT NULL, CHECK `item_count between 1 and 1000`)
+- `size_bytes` (INT, NOT NULL, Default `0`, added in `20261220000100`)
+- `schema_version` (SMALLINT, NOT NULL, Default `1`)
+- `created_at` (TIMESTAMPTZ, NOT NULL, Default `NOW()`)
+- **Constraints & Indexes**: `application_archives_size_check` (`size_bytes between 0 and 8388608 and octet_length(items::text) <= 8388608`, replacing the initial 2 MB check from `20261220000000`); index `idx_application_archives_user_created` on `(user_id, created_at desc)`.
+- **Privileges (Live DB, owner-reported)**: `anon` none; `authenticated` `SELECT`, `DELETE` only (`INSERT`/`UPDATE` excluded; creation/import go through `SECURITY DEFINER` RPCs); RLS enabled (not forced) with `SELECT` and `DELETE` policies scoped to `user_id = (select auth.uid())`.
+
 ### `v_reengagement_candidates` (View)
 Identifies users eligible for a re-engagement email based on inactivity.
 - Columns: `user_id`, `full_name`, `email`, `reminder_timezone`, `reengagement_last_sent_date`, `reengagement_status`, `reengagement_snoozed_until`, `last_application_at`.
@@ -138,6 +151,8 @@ All application tables have RLS enabled to isolate tenant data.
   - Full CRUD access where `user_id = auth.uid()`
 - **`user_api_keys`**:
   - Full CRUD access where `user_id = auth.uid()`
+- **`application_archives`**:
+  - `SELECT` and `DELETE` access for `authenticated` where `user_id = (select auth.uid())` (no `INSERT` or `UPDATE` policy)
 - **`storage.objects` (Bucket: 'resumes')**:
   - View/Upload/Update/Delete files where the first segment of the storage folder path exactly matches `auth.uid()`.
 - **`ai_model_usage`**:
@@ -153,6 +168,7 @@ Owner-verified via live queries on 2026-12-05 after manual application of `20261
 - **`anon`**: No privileges on any public table or view.
 - **`authenticated`**:
   - `applications`, `resumes`, `user_api_keys`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`
+  - `application_archives`: `SELECT`, `DELETE` (verified live by owner after `20261220000000` and `20261220000100`; live privilege query returned 11 rows all as expected; rolled-back behavior test `FAILS: 0 of 62`, `has_followup_fixes: true`)
   - `profiles`: `SELECT`, `INSERT`, `UPDATE`
   - `ai_model_usage`: `SELECT` only (Session 38 read-only call inventory: `ai_model_usage` is read by service-role code only; the `authenticated` `SELECT` grant is unused by the app and kept to match the existing policy)
   - `users`, `system_events`, `system_alerts_state`, `action_tokens`, `v_reengagement_candidates`: none
@@ -198,3 +214,15 @@ Owner-verified via live queries on 2026-12-05 after manual application of `20261
   `INSERT INTO public.users (id, email) VALUES (new.id, new.email); RETURN new;`
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`, explicit grant to `supabase_auth_admin` (same migration); live ACL verified 2026-12-02: `postgres`, `service_role`, `supabase_auth_admin`.
   - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned).
+- **`create_application_archive(p_name text, p_ids uuid[] default null, p_remove boolean default false)` (RPC)**
+  Defined by `20261220000000_application_archives.sql` (2-arg) and replaced by `20261220000100_archive_lossless_restore.sql` (3-arg, owner-applied). Normalizes archive name, locks per user via `pg_advisory_xact_lock`, enforces 50-archive / 1000-item / 8 MB per-archive / 25 MB total limits, snapshots `ARCHIVE_FIELDS` (including `raw_jd`), and optionally deletes matched `applications` rows atomically via `WITH d AS (DELETE ... RETURNING *)` when `p_remove` is `true`. Returns `{id, name, item_count, created_at, removed}`.
+  - **Privileges (Live DB, owner-reported)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`; granted to `authenticated` only.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''`.
+- **`import_application_archive(p_name text, p_items jsonb, p_created_at timestamptz default null)` (RPC)**
+  Defined by `20261220000000_application_archives.sql` and updated by `20261220000100_archive_lossless_restore.sql` (owner-applied). Validates `p_items` (1..1000 objects with non-empty `company_name` and `role`), filters keys to `ARCHIVE_FIELDS` (including `raw_jd`), clamps `created_at` to `now()`, and enforces 50-archive / 8 MB / 25 MB limits. Returns `{id, name, item_count, created_at}`.
+  - **Privileges (Live DB, owner-reported)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`; granted to `authenticated` only.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''`.
+- **`restore_application_archive(p_id uuid)` (RPC)**
+  Defined by `20261220000100_archive_lossless_restore.sql` (owner-applied). Appends items from the owned archive as new `applications` rows (new UUIDs, `user_id = auth.uid()`, `reminder_enabled = false`, `next_action_reminder_sent = false`, `created_at` preserved and clamped to `now()`), skipping duplicates by `lower(company_name)`, `lower(role)`, and `date_applied IS NOT DISTINCT FROM` and coercing/guarding invalid values per row. Returns `{inserted, skipped}`.
+  - **Privileges (Live DB, owner-reported)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`; granted to `authenticated` only.
+  - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''`.

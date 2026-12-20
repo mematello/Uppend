@@ -577,3 +577,24 @@ The `/settings` view implements a split-rail panel layout:
   - Note: `middleware.ts` redirects unauthenticated unknown URLs to `/login`, so the 404 card is only seen when signed in or on a public route.
 - **Inline Status Errors (Replaced Native `confirm`/`alert`)**:
   - Replaced all 9 native `confirm(`/`alert(` calls across `DashboardClient.tsx` (1), `SettingsClient.tsx` (5), and `ClearLocalDataButton.tsx` (3); zero `confirm(`/`alert(` calls remain in `app/` or `components/`. Dashboard status-update failure and Settings resume/export errors render inline `<p role="status" className="text-sm text-red-700 dark:text-red-400">`.
+
+---
+
+## 21. Application Archives (`/archives`, `/archives/[id]`, and `ArchiveDialog`) (IMPLEMENTED in `#43`)
+
+- **`ArchiveDialog` (`components/ArchiveDialog.tsx`)**:
+  - Portal-based `Dialog` (`createPortal(..., document.body)`, `mounted` SSR guard) with eyebrow `"Archive applications"`.
+  - Name `Field` (`variant="input"`, `maxLength={60}`, `text-base`), defaulting to `defaultArchiveName(new Date())` on open (`false -> true`).
+  - Quick-select chips (`flex-wrap gap-2`, `min-h-[44px]`): `"All (N)"`, `"None"`, and per-status `"{Status} ({count})"` chips (`aria-pressed`, active `btn-primary` / inactive `btn-secondary`) with helper text `"Tap a status to archive only those applications. Tap more statuses to add them."`.
+  - Scrollable `max-h-64` checkbox list showing all applications and footer `"{n} of {total} selected"`.
+  - Default-checked `"Remove from dashboard after archiving"` checkbox with helper text `"Your streak, weekly count, goal and heatmap only count applications on your dashboard. Restoring an archive brings them back."`; submit button reads `"Archive and remove"` when checked and `"Create archive"` when unchecked.
+- **`/archives` List (`app/(protected)/archives/page.tsx`, `ArchivesClient.tsx`)**:
+  - Back `<Link href="/dashboard">` (`btn-secondary rounded-ledger min-h-[44px] min-w-[44px]`), `PageHeader` with eyebrow `"05 / ARCHIVES"` and title `"Past applications"`.
+  - Local Mode (`!user`): default-tone `Alert` (`"Archives need an account for now. Local Mode support is coming."` + `/login` link).
+  - Signed-in: quota summary `"{n} of 50 archives, {used} MB of 25 MB used"`, `Panel` list with archive name, `"{item_count} applications · {date}"`, `"Restore"` (`btn-secondary`) and `"Delete"` (red-outline) buttons opening `ConfirmDialog`.
+- **`/archives/[id]` Detail (`app/(protected)/archives/[id]/page.tsx`, `ArchiveDetailClient.tsx`, `ArchiveDetailSkeleton.tsx`)**:
+  - Shared `ArchiveDetailSkeleton.tsx` used by both `loading.tsx` and `ArchiveDetailClient` (`isLoading`).
+  - `PageHeader` with eyebrow `"05 / ARCHIVES"`, archive name as title, subtitle `"{n} applications archived on {date}"`, and `"Restore"` / `"Delete"` actions.
+  - Read-only `md:table-fixed` ledger with explicit `<th>` widths (`w-[24%]`, `w-[24%]`, `w-[14%]`, `w-[12%]`, `w-[8%]`, `w-[10%]`, `w-14`), mobile cards below `md` (`min-w-0 break-words`), icon-only `ChevronDown` expand toggle (`opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100`, visible when expanded), expanded `<dl>` (`min-w-0 break-words [overflow-wrap:anywhere]`, notes `whitespace-pre-wrap`), and `safeExternalUrl` for all job links.
+- **Known Gap (Eyebrow & Title Repetition)**:
+  - `PageHeader` on `/settings` (`04 / SETTINGS` / `Settings`) and `/dashboard` (`01 / DASHBOARD` / `Welcome, ...`) repeats the section noun in eyebrow and title; `/archives` avoided this by pairing `05 / ARCHIVES` with `"Past applications"`. Harmonizing Settings/Dashboard is a future polish item.
