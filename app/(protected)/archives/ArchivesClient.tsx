@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -8,44 +8,26 @@ import { Panel } from '../../../components/ui/Panel';
 import { Alert } from '../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { ApplicationArchiveMeta, RestoreResult } from '../../../lib/types';
-import { deleteArchive, fetchArchives, restoreArchive } from '../../../lib/data-source';
+import { deleteArchive, restoreArchive } from '../../../lib/data-source';
 import { ARCHIVE_LIMITS, formatMegabytes } from '../../../lib/utils/archive';
 
-export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
-  const [archives, setArchives] = useState<ApplicationArchiveMeta[]>([]);
-  const [isLoading, setIsLoading] = useState(!isLocal);
-  const [error, setError] = useState<string | null>(null);
+export default function ArchivesClient({
+  isLocal,
+  initialArchives = [],
+  initialError = null,
+}: {
+  isLocal: boolean;
+  initialArchives?: ApplicationArchiveMeta[];
+  initialError?: string | null;
+}) {
+  const [archives, setArchives] = useState<ApplicationArchiveMeta[]>(initialArchives);
+  const [error, setError] = useState<string | null>(initialError);
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ApplicationArchiveMeta | null>(null);
   const [pendingRestore, setPendingRestore] = useState<ApplicationArchiveMeta | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const isRestoringRef = useRef(false);
-
-  useEffect(() => {
-    if (isLocal) return;
-
-    let active = true;
-    setIsLoading(true);
-    setError(null);
-
-    fetchArchives(true)
-      .then((data) => {
-        if (active) setArchives(data);
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Failed to load archives');
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [isLocal]);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -127,9 +109,7 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
           )}
 
           <Panel className="overflow-hidden">
-            {isLoading ? (
-              <div className="p-6 text-sm text-muted-ink">Loading archives...</div>
-            ) : archives.length === 0 ? (
+            {archives.length === 0 ? (
               <div className="p-8 text-center text-sm text-muted-ink">
                 No archives yet. Create one from the dashboard.{' '}
                 <Link href="/dashboard" className="link-ink font-medium">

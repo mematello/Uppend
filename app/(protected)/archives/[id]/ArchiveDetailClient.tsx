@@ -11,6 +11,7 @@ import { Alert } from '../../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { ApplicationArchive, RestoreResult } from '../../../../lib/types';
 import { deleteArchive, fetchArchiveById, restoreArchive } from '../../../../lib/data-source';
+import ArchiveDetailSkeleton from './ArchiveDetailSkeleton';
 import { averageFit, formatMonthDay } from '../../../../lib/utils/ledger-format';
 import { safeExternalUrl } from '../../../../lib/utils/safe-url';
 import { STATUS_CHIP, statusLabel } from '../../../../lib/utils/status-chip';
@@ -151,18 +152,7 @@ export default function ArchiveDetailClient({
   }
 
   if (isLoading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
-        <Link
-          href="/archives"
-          className="btn-secondary rounded-ledger min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-2 mb-4"
-          aria-label="Back"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        </Link>
-        <p className="text-sm text-muted-ink">Loading archive...</p>
-      </div>
-    );
+    return <ArchiveDetailSkeleton />;
   }
 
   if (notFound) {
