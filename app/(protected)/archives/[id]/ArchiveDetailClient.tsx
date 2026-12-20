@@ -10,6 +10,7 @@ import { Chip } from '../../../../components/ui/Chip';
 import { Alert } from '../../../../components/ui/Alert';
 import { Field } from '../../../../components/ui/Field';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
+import { ArchiveSummary } from '../../../../components/ArchiveSummary';
 import { ApplicationArchive, RestoreResult } from '../../../../lib/types';
 import { deleteArchive, fetchArchiveById, restoreArchive } from '../../../../lib/data-source';
 import ArchiveDetailSkeleton from './ArchiveDetailSkeleton';
@@ -151,6 +152,34 @@ export default function ArchiveDetailClient({
     }
   };
 
+  const items = useMemo(
+    () => (archive && Array.isArray(archive.items) ? archive.items : []),
+    [archive]
+  );
+
+  const keyedItems = useMemo<KeyedArchiveItem[]>(
+    () =>
+      items.map((rawItem, idx) => {
+        const item =
+          rawItem && typeof rawItem === 'object'
+            ? (rawItem as unknown as Record<string, unknown>)
+            : {};
+        return {
+          ...item,
+          __rowKey: `${String(item.id ?? 'row')}-${idx}`,
+        };
+      }),
+    [items]
+  );
+
+  const displayedItems = useMemo(() => {
+    const filtered = filterArchiveItems(keyedItems, {
+      query: searchQuery,
+      status: statusFilter,
+    });
+    return sortArchiveItems(filtered, sortField, sortAsc);
+  }, [keyedItems, searchQuery, statusFilter, sortField, sortAsc]);
+
   if (isLocal) {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
@@ -225,34 +254,6 @@ export default function ArchiveDetailClient({
     day: 'numeric',
   });
 
-  const items = useMemo(
-    () => (archive && Array.isArray(archive.items) ? archive.items : []),
-    [archive]
-  );
-
-  const keyedItems = useMemo<KeyedArchiveItem[]>(
-    () =>
-      items.map((rawItem, idx) => {
-        const item =
-          rawItem && typeof rawItem === 'object'
-            ? (rawItem as unknown as Record<string, unknown>)
-            : {};
-        return {
-          ...item,
-          __rowKey: `${String(item.id ?? 'row')}-${idx}`,
-        };
-      }),
-    [items]
-  );
-
-  const displayedItems = useMemo(() => {
-    const filtered = filterArchiveItems(keyedItems, {
-      query: searchQuery,
-      status: statusFilter,
-    });
-    return sortArchiveItems(filtered, sortField, sortAsc);
-  }, [keyedItems, searchQuery, statusFilter, sortField, sortAsc]);
-
   const hasActiveFilter = searchQuery.trim().length > 0 || statusFilter !== 'All';
 
   const clearFilters = () => {
@@ -325,6 +326,12 @@ export default function ArchiveDetailClient({
           {error}
         </p>
       )}
+
+      <ArchiveSummary
+        items={keyedItems}
+        activeStatus={statusFilter}
+        onSelectStatus={setStatusFilter}
+      />
 
       <Panel className="p-4 mb-4">
         <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
