@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../lib/supabase/server';
-import { archiveCreateSchema, mapArchiveRpcError } from '../../../lib/utils/archive';
+import { archiveCreateSchema, mapArchiveRpcError } from '../../../lib/utils/archive-schemas';
 
 export async function GET() {
   try {

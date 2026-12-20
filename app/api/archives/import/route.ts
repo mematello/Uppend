@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../../lib/supabase/server';
-import { archiveImportSchema, mapArchiveRpcError } from '../../../../lib/utils/archive';
+import { archiveImportSchema, mapArchiveRpcError } from '../../../../lib/utils/archive-schemas';
 
 const MAX_IMPORT_BODY_BYTES = 3 * 1024 * 1024;
 

@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ARCHIVE_FIELDS } from '../lib/types';
 import {
   ARCHIVE_LIMITS,
   normalizeArchiveName,
   buildArchiveSnapshot,
-  archiveCreateSchema,
-  archiveImportSchema,
   defaultArchiveName,
   archiveSelectionState,
 } from '../lib/utils/archive';
+import { archiveCreateSchema, archiveImportSchema } from '../lib/utils/archive-schemas';
 
 const EXPECTED_ARCHIVE_FIELDS = [
   'id',
@@ -286,5 +287,12 @@ describe('archiveSelectionState', () => {
     expect(archiveSelectionState(0, 'Q4 Batch')).toEqual({ ok: false, reason: 'none' });
     expect(archiveSelectionState(5, '   ')).toEqual({ ok: false, reason: 'name' });
     expect(archiveSelectionState(5, 'a'.repeat(61))).toEqual({ ok: false, reason: 'name' });
+  });
+});
+
+describe('lib/utils/archive.ts client bundle hygiene', () => {
+  it('does not import or reference zod', () => {
+    const src = readFileSync(join(process.cwd(), 'lib/utils/archive.ts'), 'utf8');
+    expect(src).not.toContain('zod');
   });
 });
