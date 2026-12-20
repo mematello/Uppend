@@ -155,8 +155,10 @@ describe('archiveCreateSchema', () => {
     expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch', ids: [validUuid] }).success).toBe(true);
   });
 
-  it('rejects non-string name, invalid uuid, or > 1000 ids', () => {
+  it('rejects non-string name, name > 200 chars, invalid uuid, or > 1000 ids', () => {
     expect(archiveCreateSchema.safeParse({ name: 123 }).success).toBe(false);
+    expect(archiveCreateSchema.safeParse({ name: 'a'.repeat(200) }).success).toBe(true);
+    expect(archiveCreateSchema.safeParse({ name: 'a'.repeat(201) }).success).toBe(false);
     expect(archiveCreateSchema.safeParse({ name: 'Q4', ids: ['not-a-uuid'] }).success).toBe(false);
     const tooManyIds = Array.from({ length: 1001 }, () => validUuid);
     expect(archiveCreateSchema.safeParse({ name: 'Q4', ids: tooManyIds }).success).toBe(false);
@@ -206,6 +208,21 @@ describe('archiveImportSchema', () => {
       expect(parsed.data.items[0]).not.toHaveProperty('raw_jd');
       expect(parsed.data.items[0]).not.toHaveProperty('extra_unknown');
     }
+  });
+
+  it('accepts 200-char name and rejects 201-char name', () => {
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'a'.repeat(200),
+        items: [validItem],
+      }).success
+    ).toBe(true);
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'a'.repeat(201),
+        items: [validItem],
+      }).success
+    ).toBe(false);
   });
 
   it('rejects wrong field types, missing company_name, and oversize strings', () => {

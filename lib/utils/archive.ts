@@ -43,7 +43,7 @@ export function buildArchiveSnapshot(
 }
 
 export const archiveCreateSchema = z.object({
-  name: z.string(),
+  name: z.string().max(200),
   ids: z.array(z.string().uuid()).max(ARCHIVE_LIMITS.MAX_ITEMS).optional(),
 });
 
@@ -87,7 +87,7 @@ const archiveImportItemSchema = z.object({
 });
 
 export const archiveImportSchema = z.object({
-  name: z.string(),
+  name: z.string().max(200),
   created_at: z.string().datetime({ offset: true }).optional(),
   items: z
     .array(archiveImportItemSchema)
