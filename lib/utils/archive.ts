@@ -9,15 +9,14 @@ export const ARCHIVE_LIMITS = {
 } as const;
 
 /**
- * Normalizes a user-supplied archive name by collapsing whitespace runs to a single space,
- * stripping control characters and zero-width/bidi characters, and trimming.
+ * Normalizes a user-supplied archive name by stripping zero-width/bidi characters,
+ * replacing whitespace and control character runs with a single space, and trimming.
  * Returns null if the result is empty or exceeds NAME_MAX characters.
  */
 export function normalizeArchiveName(input: string): string | null {
   const normalized = input
-    .replace(/\s+/g, ' ')
-    .replace(/[\x00-\x1F\x7F]/g, '')
     .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
+    .replace(/[\s\p{Cc}]+/gu, ' ')
     .trim();
 
   if (normalized.length === 0) return null;

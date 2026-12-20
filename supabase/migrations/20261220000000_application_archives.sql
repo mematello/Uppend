@@ -62,13 +62,13 @@ begin
   v_name := trim(
     regexp_replace(
       regexp_replace(
-        regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'),
-        '[[:cntrl:]]',
+        coalesce(p_name, ''),
+        '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
         '',
         'g'
       ),
-      '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
-      '',
+      '[\s[:cntrl:]]+',
+      ' ',
       'g'
     )
   );
@@ -186,13 +186,13 @@ begin
   v_name := trim(
     regexp_replace(
       regexp_replace(
-        regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'),
-        '[[:cntrl:]]',
+        coalesce(p_name, ''),
+        '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
         '',
         'g'
       ),
-      '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
-      '',
+      '[\s[:cntrl:]]+',
+      ' ',
       'g'
     )
   );
@@ -214,10 +214,10 @@ begin
     select 1
     from jsonb_array_elements(p_items) as elem
     where jsonb_typeof(elem) <> 'object'
-       or jsonb_typeof(elem->'company_name') <> 'string'
-       or jsonb_typeof(elem->'role') <> 'string'
-       or char_length(trim(elem->>'company_name')) = 0
-       or char_length(trim(elem->>'role')) = 0
+       or coalesce(jsonb_typeof(elem->'company_name'), '') <> 'string'
+       or coalesce(jsonb_typeof(elem->'role'), '') <> 'string'
+       or coalesce(char_length(trim(elem->>'company_name')), 0) = 0
+       or coalesce(char_length(trim(elem->>'role')), 0) = 0
   ) then
     raise exception 'invalid_items';
   end if;

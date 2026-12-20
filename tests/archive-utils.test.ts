@@ -115,8 +115,9 @@ describe('normalizeArchiveName', () => {
     expect(normalizeArchiveName('   \t\n  ')).toBeNull();
   });
 
-  it('strips control characters and collapses whitespace', () => {
+  it('replaces control characters and whitespace runs with a single space', () => {
     expect(normalizeArchiveName('  Q4\x00  2026\x1F  Batch\x7F  ')).toBe('Q4 2026 Batch');
+    expect(normalizeArchiveName('Q4\x00Batch')).toBe('Q4 Batch');
   });
 
   it('collapses tab or newline between words to a single space', () => {
@@ -124,6 +125,7 @@ describe('normalizeArchiveName', () => {
   });
 
   it('removes zero-width space and right-to-left override characters', () => {
+    expect(normalizeArchiveName('a \u200B b')).toBe('a b');
     expect(normalizeArchiveName('Q4\u200BBatch')).toBe('Q4Batch');
     expect(normalizeArchiveName('Q4\u202EBatch')).toBe('Q4Batch');
   });
