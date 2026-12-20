@@ -1181,3 +1181,61 @@
 - Unverified (`UNVERIFIED`): Deployment commit hash, itemised smoke test (owner reports production works), and production dashboard after-measurement.
 - Rollback: `git revert -m 1 a622acb`.
 - Schema change: none.
+
+## [2026-12-20] Application archiving and snapshotting (#43, Merge A)
+- **Copy vs remove (atomic remove with API default `false`, UI default `true`)**:
+  - Context: Users need to clear past applications from the active dashboard (which drives streak, daily goal, weekly count, and heatmap) without losing history, while keeping the API safe by default.
+  - Decision: `create_application_archive(p_name, p_ids, p_remove)` defaults `p_remove` to `false` in SQL and `/api/archives` `POST`, while `ArchiveDialog` defaults the `"Remove from dashboard after archiving"` checkbox to `true` (with helper text explaining dashboard-only metrics and restore). Removal uses an atomic `WITH d AS (DELETE ... RETURNING *)` CTE inside the RPC transaction so any limit/validation error rolls back the delete.
+  - Reasoning: Prevents accidental data loss from direct API calls while making the common dashboard-cleanup workflow one click in the UI and guaranteeing no partial delete on failure.
+  - Accepted trade-offs: Removing applications recalculates streak/goal/heatmap until restored; `ArchiveDialog` always sends explicit `ids` (never `null`) so stale client lists cannot delete newly added server rows.
+  - Rollback: Revert merge `99cd4aa` and run the migration rollback block.
+  - Schema change: Yes (`20261220000000_application_archives.sql` and `20261220000100_archive_lossless_restore.sql`, owner-applied).
+- **Lossless JSON snapshots and limits (50 archives, 8 MB/archive, 25 MB total, 1000 items)**:
+  - Context: Initial migration (`20261220000000`) excluded `raw_jd` and set 20 archives / 2 MB per archive. Lossless restore requires preserving `raw_jd` and accommodating up to 1000 full-text job descriptions.
+  - Decision: Store each archive as a single `application_archives` row with `items JSONB` and `size_bytes INTEGER`, using an explicit `ARCHIVE_FIELDS` allowlist (including `raw_jd`; excluding `user_id`, `extraction_confidence`, `reminder_enabled`, `next_action_reminder_sent`). Limits raised to `50` archives, `1000` items per archive, `8,388,608` bytes (8 MB) per archive, and `26,214,400` bytes (25 MB) total per user, enforced under a per-user `pg_advisory_xact_lock`.
+  - Reasoning: Single-row `JSONB` avoids the 1000-row PostgREST cap and keeps archives atomic; `size_bytes` makes total-storage accounting O(50) without scanning `JSONB` text on every check; advisory locks prevent concurrent race conditions on counts and total bytes.
+  - Accepted trade-offs: `extraction_confidence` is not preserved across archive/restore; `25 MB` total is per-user in Postgres without cross-user global quotas.
+  - Rollback: Restore `20261220000000` limits/functions via the `20261220000100` rollback block.
+  - Schema change: Yes (`size_bytes` column and `application_archives_size_check` in `20261220000100`).
+- **Restore rules (`restore_application_archive`)**:
+  - Context: Users need to bring archived applications back to the dashboard without duplicating existing rows or re-triggering stale email reminders.
+  - Decision: `restore_application_archive(p_id)` appends items as new `applications` rows (fresh `gen_random_uuid()`, `user_id = auth.uid()`), skips duplicates row-by-row matching `lower(company_name)`, `lower(role)`, and `date_applied IS NOT DISTINCT FROM`, preserves `created_at` (clamped to `now()`), sets `reminder_enabled = false` and `next_action_reminder_sent = false`, keeps the archive intact, and defensively coerces/guards every field (`date`, `timestamptz`, `numeric`, enum values) so malformed items increment `skipped` instead of aborting the batch.
+  - Reasoning: Appending new rows preserves existing dashboard edits; row-by-row duplicate checks catch duplicates both against the table and within the same archive; forcing reminders off prevents unexpected emails for old dates.
+  - Accepted trade-offs: Repeated restores of the same archive skip already-present rows; items with invalid `company_name` or `role` are silently skipped and counted in `skipped`.
+  - Rollback: `DROP FUNCTION public.restore_application_archive(uuid)`.
+  - Schema change: Yes (`restore_application_archive` in `20261220000100`).
+- **RPC-only creation and table privilege posture**:
+  - Context: Per `AGENTS.md` and `20261205000000`, client roles must hold only the minimum required table grants and limits must not be bypassable via direct PostgREST inserts.
+  - Decision: Grant `SELECT` and `DELETE` only on `public.application_archives` to `authenticated` (with RLS `user_id = (select auth.uid())`), and grant `EXECUTE` on `create_application_archive`, `import_application_archive`, and `restore_application_archive` to `authenticated` only (revoked from `PUBLIC` and `anon`).
+  - Reasoning: Forces all archive writes, name normalization, field allowlisting, and quota/storage checks through `SECURITY DEFINER` (`search_path = ''`) RPCs using the standard cookie client (no `service_role`).
+  - Accepted trade-offs: Key lists are duplicated in `lib/types.ts` and the two SQL RPCs, mitigated by `tests/archive-migration-keys.test.ts`.
+  - Rollback: Drop functions and table via migration rollback comments.
+  - Schema change: Yes (`20261220000000` and `20261220000100`).
+- **Zod split into `lib/utils/archive-schemas.ts` (bundle finding)**:
+  - Context: Placing `archiveCreateSchema` and `archiveImportSchema` in `lib/utils/archive.ts` caused client components importing `ARCHIVE_LIMITS` or `normalizeArchiveName` to bundle `zod`, inflating `/dashboard` First Load JS from `207 kB` to `307 kB` (`+100 kB`).
+  - Decision: Move all Zod schemas and `mapArchiveRpcError` into server-only `lib/utils/archive-schemas.ts`, keeping `lib/utils/archive.ts` Zod-free (guarded by a test in `tests/archive-utils.test.ts`).
+  - Reasoning: Restored `/dashboard` First Load JS to `211 kB` while keeping strict server-side Zod validation on API routes.
+  - Accepted trade-offs: Client validation in `ArchiveDialog` uses pure TS helpers (`archiveSelectionState`, `normalizeArchiveName`) rather than sharing the Zod schema object directly.
+  - Rollback: Revert commit `c72fd4d`.
+  - Schema change: None.
+- **4 MB raw-body cap on `/api/archives/import`**:
+  - Context: Vercel serverless functions enforce a 4.5 MB request body limit, and `archiveImportSchema` validates up to 1000 items.
+  - Decision: Read `await req.text()` and reject payloads over `4 * 1024 * 1024` bytes (4 MB) with `413` before calling `JSON.parse` or Zod.
+  - Reasoning: Fails fast on oversized requests without allocating large parsed ASTs or hitting platform 413s unpredictably.
+  - Accepted trade-offs: Archives near the 8 MB Postgres limit must be imported within the 4 MB HTTP request cap when coming from Local Mode.
+  - Rollback: Revert commit `7e4e630`.
+  - Schema change: None.
+- **ArchiveDialog status-chip quick-select model**:
+  - Context: Selecting subsets of applications by status in a modal needed fewer clicks than a dropdown + "select visible" toggle, and needed to stay stable if `apps` props re-rendered while open.
+  - Decision: Render `"All (N)"`, `"None"`, and per-status `"{Status} ({count})"` chips (`aria-pressed`). Clicking a status when all apps are selected narrows to only that status; subsequent clicks toggle statuses on/off; all apps remain visible in the checkbox list; open state initializes only on `false -> true` transitions via a ref.
+  - Reasoning: Matches common filter/multi-select mental models and keeps the `"{n} of {total} selected"` footer always exact.
+  - Accepted trade-offs: None.
+  - Rollback: Revert commits `88e8478` and `600f2af`.
+  - Schema change: None.
+- **Archives page title, eyebrow, skeleton, and server-fetched list**:
+  - Context: Users navigate to `/archives` from the dashboard nav and drill into `/archives/[id]`. Client-only fetching on `/archives` caused a flash of `"Loading archives..."`, and detail loading showed bare text.
+  - Decision: `/archives` uses eyebrow `05 / ARCHIVES` with title `"Past applications"` and fetches metadata (`id`, `name`, `item_count`, `size_bytes`, `created_at`) on the server via the cookie client (`app/(protected)/archives/page.tsx`), passing `initialArchives` to `ArchivesClient`. `/archives/[id]` keeps client fetching via `fetchArchiveById` and shares `ArchiveDetailSkeleton.tsx` between `loading.tsx` and `ArchiveDetailClient` (`isLoading`), with `table-fixed` column widths, hover/expanded chevron toggle, and `safeExternalUrl` for all job links.
+  - Reasoning: Eliminates the `/archives` list loading flash while keeping the large `items` JSONB payload off the initial `/archives` RSC payload and reusing one skeleton for detail loading.
+  - Accepted trade-offs: `/archives/[id]` still performs a client fetch after route mount; Local Mode (`!user`) shows a `"not available yet"` notice in Merge A.
+  - Rollback: Revert commit `7fcc725`.
+  - Schema change: None.

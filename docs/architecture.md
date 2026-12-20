@@ -6,7 +6,7 @@ app/
   error.tsx             → Root client error boundary (logs error, optional digest, no error.message)
   not-found.tsx         → Root 404 page (middleware redirects unauthenticated unknown URLs to /login)
   (auth)/               → Login, signup, and shared auth layout
-  (protected)/          → Authenticated dashboard, new application flow, application detail (/applications/[id]), settings, onboarding, and migrate
+  (protected)/          → Authenticated dashboard, new application flow, application detail (/applications/[id]), archives (/archives, /archives/[id]), settings, onboarding, and migrate
   (legal)/              → Static legal pages (Terms & Conditions, Privacy Policy) under a shared ledger shell layout (landing-pattern header with ThemeToggle, icon-only back control, minimal legal footer)
   api/
     extract/            → AI job-description extraction endpoint
@@ -15,6 +15,7 @@ app/
     cron/reminders/     → Scheduled follow-up email job (triggered via external cron-job.org)
     account/delete/     → Account deletion and storage cleanup
     applications/migrate/ → Endpoint for migrating local applications to Supabase
+    archives/           → Application archive CRUD, import (4 MB cap), and restore endpoints (/api/archives, /api/archives/[id], /api/archives/[id]/restore, /api/archives/import)
     reengagement/       → Unauthenticated no-login action-link redeem route calling redeem_reengagement_token via the standard client
     resumes/            → Resume upload and PDF/DOCX text extraction
 components/
@@ -29,10 +30,15 @@ components/
   ResumePreviewModal.tsx→ Portal-based Dialog (size="lg") modal for previewing uploaded resumes
   UnsavedChangesModal.tsx → Portal-based Dialog guard modal for preventing loss of unsaved form edits (Esc/backdrop cancel, autofocused Stay on page)
   ClearLocalDataButton.tsx → Settings trigger for wiping IndexedDB local storage using ConfirmDialog and inline error status
+  ArchiveDialog.tsx     → Portal-based Dialog for naming, selecting (status quick-select chips), and creating/removing application archives
 lib/
   fonts.ts              → Display (Fraunces) and label (JetBrains Mono) Google Fonts loader with CSS variables
   constants.ts          → Application constants and source resolution (resolveExtractedSource)
   utils/
+    archive.ts          → Pure client-safe archive limits, name normalization, snapshot builder, selection, and formatting helpers (Zod-free)
+    archive-schemas.ts  → Server-only Zod schemas and RPC error mapping for archive API routes
+    safe-url.ts         → URL allowlist helper (http/https only) for untrusted stored links
+    status-chip.ts      → Literal STATUS_CHIP class dictionary and statusLabel helper
     email.ts            → Shared Nodemailer transporter (lazy-verified) for all system emails
     ledger-format.ts      Formatting and sorting utilities (averageFit, formatMonthDay, fitValue, compareNullsLast)
     navigation.ts         Navigation helpers (resolveBackNavigation)
@@ -60,6 +66,7 @@ scripts/
 - **`ai_model_usage`**: Internal tracking for Gemini rate limits (shared across concurrent requests).
 - **`user_api_keys`**: Encrypted user-provided API keys for BYOK.
 - **`system_events` & **`system_alerts_state`**: State tracking for deduplicating operator alerts.
+- **`application_archives`**: User-named lossless JSON snapshots (`items` JSONB, `size_bytes`, `item_count`) created and restored via `SECURITY DEFINER` RPCs.
 
 ## Key conventions
 - **State & Data Access**: Next.js App Router conventions with Server Components where possible.
@@ -94,6 +101,12 @@ scripts/
 - **Settings Architecture (`/settings`)**: Follows a two-column split-rail layout (`lg:grid-cols-[200px_1fr]`): a sticky anchor rail (`page.tsx`) linking to six panel sections (`#account`, `#reminders`, `#ai`, `#resumes`, `#data`, `#danger`) rendered in `SettingsClient.tsx`. Save model is per-panel using `SettingsFooter` and right-aligned 176px `SettingsSaveButton` (Profile, Reminders, Daily goal, and preferred-model changes use direct client-side supabase `profiles` updates in SettingsClient.tsx; API keys and preferred provider use server actions in `actions.ts`); active provider, preferred model, and theme autosave on change; BYOK keys and resumes mutate immediately; export data is fetched on click via the browser RLS client and the export file is built client-side; account deletion is an inline 3-step progressive disclosure flow; pageshow event listener provides bfcache guards.
 - **Analytics & Performance**: Vercel Analytics and Speed Insights are mounted once at the root layout level (`app/layout.tsx`) to track traffic and web vitals across the application.
 - **Auth Callback Redirect**: `app/auth/callback/route.ts` ignores any `next` query parameter and derives the post-login target only from `resolveCallbackPath` in `lib/utils/auth-redirect.ts` (allowlisted `intent` values `login` and `signup`; target `/migrate` or `/migrate?intent=<value>`). Covered by `tests/auth-redirect.test.ts` and `tests/auth-callback-route.test.ts` (issue #52).
+- **Application Archiving & Snapshotting (`#43`, Merge A)**:
+  - `POST /api/archives` defaults `remove` to `false`, while `ArchiveDialog` defaults the remove checkbox to `true` and always sends explicit `ids` (never `null`).
+  - `revalidateTag(\`applications-${user.id}\`)` is called on `/api/archives` `POST` only when `removed === true`, and always on `/api/archives/[id]/restore` `POST`.
+  - `/api/archives/import` enforces a 4 MB raw-body cap (`4 * 1024 * 1024`) before `JSON.parse` to stay under Vercel's 4.5 MB limit.
+  - Zod schemas live exclusively in server-only `lib/utils/archive-schemas.ts` (never imported in `lib/utils/archive.ts`) so client bundles do not pull `zod`.
+  - `/archives` fetches metadata on the server (`app/(protected)/archives/page.tsx`) and passes `initialArchives` to `ArchivesClient`; `/archives/[id]` fetches detail on the client and shares `ArchiveDetailSkeleton.tsx` with `loading.tsx`; `middleware.ts` allowlists `/archives` and `/archives/[id]` in `isPublicRoute` so Local Mode renders a clear "not available yet" notice.
 
 ## Known constraints
 - **Function region**: Set in the Vercel dashboard (`hnd1`, co-located with Supabase Tokyo `ap-northeast-1`; Vercel Hobby plan allows a single region); `vercel.json` mirrors it.
