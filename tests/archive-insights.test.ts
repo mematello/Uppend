@@ -7,8 +7,11 @@ import {
   averageFitSummary,
   coverLetterSplit,
   filterArchiveItems,
+  milestones,
   monthlyActivity,
+  monthlySeries,
   offers,
+  outcomesSplit,
   sortArchiveItems,
   sourceBreakdown,
   statusBreakdown,
@@ -237,11 +240,50 @@ describe('archive-insights utils', () => {
       });
       expect(res.some((r) => r.label === 'Unspecified')).toBe(true);
       const other = res[res.length - 1];
-      expect(other.label).toBe('Other');
+      expect(other.label).toBe('Other sources');
       expect(other.count).toBe(2);
+      expect(other.smallSample).toBe(true);
+      expect(res[0].replyRate).toBeCloseTo(2 / 3);
 
       const totalPct = res.reduce((acc, r) => acc + r.percent, 0);
       expect(totalPct).toBeCloseTo(100, 5);
+    });
+
+    it('keeps a real source named "Other" separate from the merged "Other sources" bucket and sets smallSample', () => {
+      const items: ArchiveInsightItem[] = [
+        ...Array.from({ length: 10 }, () => ({ source: 'LinkedIn', status: 'applied' })),
+        { source: 'Other', status: 'interview' },
+        { source: 'Other', status: 'applied' },
+        { source: 'Indeed', status: 'applied' },
+        { source: 'Indeed', status: 'applied' },
+        { source: 'Referral', status: 'offer' },
+        { source: 'Referral', status: 'applied' },
+        { source: 'Wellfound', status: 'applied' },
+        { source: 'Wellfound', status: 'applied' },
+        { source: 'Glassdoor', status: 'applied' },
+        { source: 'Glassdoor', status: 'applied' },
+        { source: 'HN', status: 'applied' },
+        { source: 'Company Site', status: 'rejected' },
+      ];
+
+      const res = sourceBreakdown(items);
+      expect(res).toHaveLength(7);
+      const linkedIn = res.find((r) => r.label === 'LinkedIn');
+      expect(linkedIn).toBeDefined();
+      expect(linkedIn?.smallSample).toBe(false);
+      expect(linkedIn?.replyRate).toBe(0);
+
+      const realOther = res.find((r) => r.label === 'Other');
+      expect(realOther).toBeDefined();
+      expect(realOther?.count).toBe(2);
+      expect(realOther?.replyRate).toBeCloseTo(0.5);
+      expect(realOther?.smallSample).toBe(true);
+
+      const merged = res[res.length - 1];
+      expect(merged.label).toBe('Other sources');
+      expect(merged.count).toBe(2);
+      expect(merged.replyRate).toBeCloseTo(0.5);
+      expect(merged.smallSample).toBe(true);
     });
   });
 
@@ -301,13 +343,139 @@ describe('archive-insights utils', () => {
       ];
 
       expect(topTechStack(items, 2)).toEqual([
-        { label: 'React', count: 3 },
-        { label: 'Node.js', count: 1 },
+        { label: 'React', count: 3, percent: 60 },
+        { label: 'Node.js', count: 1, percent: 20 },
       ]);
+      expect(topTechStack([], 5)).toEqual([]);
       expect(topRejectionReasons(items, 5)).toEqual([
         { label: 'No feedback', count: 2 },
         { label: 'Overqualified', count: 1 },
       ]);
+    });
+  });
+
+  describe('outcomesSplit', () => {
+    it('handles empty input', () => {
+      expect(outcomesSplit([])).toEqual({
+        total: 0,
+        submitted: 0,
+        noReply: 0,
+        rejected: 0,
+        movedForward: 0,
+      });
+    });
+
+    it('computes outcomes and maintains noReply + rejected + movedForward === submitted', () => {
+      const items: ArchiveInsightItem[] = [
+        { status: 'draft' },
+        { status: 'withdrawn' },
+        { status: 'applied' },
+        { status: 'ghosted' },
+        { status: 'unknown_status' },
+        { status: null },
+        { status: 'rejected' },
+        { status: 'screening' },
+        { status: 'interview' },
+        { status: 'offer' },
+      ];
+      const res = outcomesSplit(items);
+      expect(res.total).toBe(10);
+      expect(res.submitted).toBe(8);
+      expect(res.rejected).toBe(1);
+      expect(res.movedForward).toBe(3);
+      expect(res.noReply).toBe(4);
+      expect(res.noReply + res.rejected + res.movedForward).toBe(res.submitted);
+    });
+  });
+
+  describe('milestones', () => {
+    it('returns empty arrays for empty input', () => {
+      expect(milestones([])).toEqual({
+        offers: [],
+        interviews: [],
+        screenings: [],
+      });
+    });
+
+    it('groups offers, interviews, screenings and sorts dateApplied descending with nulls last', () => {
+      const items: ArchiveInsightItem[] = [
+        { company_name: 'A', role: 'R1', status: 'offer', date_applied: null, source: '' },
+        { company_name: 'B', role: 'R2', status: 'offer', date_applied: '2026-02-10', source: 'LinkedIn' },
+        { company_name: 'C', role: 'R3', status: 'offer', date_applied: '2026-03-01', source: null },
+        { company_name: 'D', role: 'R4', status: 'interview', date_applied: '2026-01-15', source: 'Referral' },
+        { company_name: 'E', role: 'R5', status: 'screening', date_applied: null, source: {} },
+        { company_name: 'F', role: 'R6', status: 'applied', date_applied: '2026-04-01' },
+      ];
+      const res = milestones(items);
+      expect(res.offers).toEqual([
+        { company: 'C', role: 'R3', dateApplied: '2026-03-01', source: null },
+        { company: 'B', role: 'R2', dateApplied: '2026-02-10', source: 'LinkedIn' },
+        { company: 'A', role: 'R1', dateApplied: null, source: null },
+      ]);
+      expect(res.interviews).toEqual([
+        { company: 'D', role: 'R4', dateApplied: '2026-01-15', source: 'Referral' },
+      ]);
+      expect(res.screenings).toEqual([
+        { company: 'E', role: 'R5', dateApplied: null, source: null },
+      ]);
+    });
+  });
+
+  describe('monthlySeries', () => {
+    it('handles empty and unparseable input', () => {
+      expect(monthlySeries([])).toEqual({
+        months: [],
+        peak: null,
+        applicationsPerWeek: 0,
+        dateRange: null,
+        truncated: false,
+      });
+      expect(monthlySeries([{ date_applied: 'invalid', created_at: null }])).toEqual({
+        months: [],
+        peak: null,
+        applicationsPerWeek: 0,
+        dateRange: null,
+        truncated: false,
+      });
+    });
+
+    it('zero-fills gaps between earliest and latest month and computes peak without changing monthlyActivity', () => {
+      const items: ArchiveInsightItem[] = [
+        { date_applied: '2026-01-10' },
+        { date_applied: '2026-04-05' },
+        { date_applied: '2026-04-20' },
+      ];
+      const series = monthlySeries(items);
+      expect(series.months).toEqual([
+        { month: '2026-01', count: 1 },
+        { month: '2026-02', count: 0 },
+        { month: '2026-03', count: 0 },
+        { month: '2026-04', count: 2 },
+      ]);
+      expect(series.peak).toEqual({ month: '2026-04', count: 2 });
+      expect(series.dateRange).toEqual({ from: '2026-01', to: '2026-04' });
+      expect(series.applicationsPerWeek).toBeGreaterThan(0);
+      expect(series.truncated).toBe(false);
+
+      const legacy = monthlyActivity(items);
+      expect(legacy.months).toEqual([
+        { month: '2026-01', count: 1 },
+        { month: '2026-04', count: 2 },
+      ]);
+    });
+
+    it('truncates to the latest 60 months when span exceeds 60 months', () => {
+      const items: ArchiveInsightItem[] = [
+        { date_applied: '2018-01-01' },
+        { date_applied: '2026-06-01' },
+      ];
+      const res = monthlySeries(items);
+      expect(res.truncated).toBe(true);
+      expect(res.months).toHaveLength(60);
+      expect(res.months[0].month).toBe('2021-07');
+      expect(res.months[res.months.length - 1].month).toBe('2026-06');
+      expect(res.dateRange).toEqual({ from: '2021-07', to: '2026-06' });
+      expect(res.peak).toEqual({ month: '2026-06', count: 1 });
     });
   });
 

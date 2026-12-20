@@ -56,6 +56,8 @@ export interface SourceBreakdownRow {
   percent: number;
   responded: number;
   offers: number;
+  replyRate: number;
+  smallSample: boolean;
 }
 
 export interface MonthlyActivityRow {
@@ -69,6 +71,35 @@ export interface MonthlyActivityResult {
   dateRange: { from: string; to: string } | null;
 }
 
+export interface MonthlySeriesResult {
+  months: MonthlyActivityRow[];
+  peak: MonthlyActivityRow | null;
+  applicationsPerWeek: number;
+  dateRange: { from: string; to: string } | null;
+  truncated: boolean;
+}
+
+export interface OutcomesSplitResult {
+  total: number;
+  submitted: number;
+  noReply: number;
+  rejected: number;
+  movedForward: number;
+}
+
+export interface MilestoneEntry {
+  company: string;
+  role: string;
+  dateApplied: string | null;
+  source: string | null;
+}
+
+export interface MilestonesResult {
+  offers: MilestoneEntry[];
+  interviews: MilestoneEntry[];
+  screenings: MilestoneEntry[];
+}
+
 export interface FitSummaryResult {
   role: number | null;
   culture: number | null;
@@ -77,6 +108,10 @@ export interface FitSummaryResult {
 export interface LabelCountRow {
   label: string;
   count: number;
+}
+
+export interface TechStackRow extends LabelCountRow {
+  percent: number;
 }
 
 export interface CoverLetterSplitResult {
@@ -326,6 +361,8 @@ export function sourceBreakdown(items: readonly ArchiveInsightItem[]): SourceBre
       percent: (entry.count / total) * 100,
       responded: entry.responded,
       offers: entry.offers,
+      replyRate: entry.count > 0 ? entry.responded / entry.count : 0,
+      smallSample: entry.count < 10,
     }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
@@ -342,11 +379,13 @@ export function sourceBreakdown(items: readonly ArchiveInsightItem[]): SourceBre
   return [
     ...topSix,
     {
-      label: 'Other',
+      label: 'Other sources',
       count: otherCount,
       percent: (otherCount / total) * 100,
       responded: otherResponded,
       offers: otherOffers,
+      replyRate: otherCount > 0 ? otherResponded / otherCount : 0,
+      smallSample: otherCount < 10,
     },
   ];
 }
@@ -393,6 +432,129 @@ export function monthlyActivity(items: readonly ArchiveInsightItem[]): MonthlyAc
   };
 }
 
+export function outcomesSplit(items: readonly ArchiveInsightItem[]): OutcomesSplitResult {
+  const breakdown = statusBreakdown(items);
+  const rejected = breakdown.counts.rejected;
+  const movedForward =
+    breakdown.counts.screening + breakdown.counts.interview + breakdown.counts.offer;
+  const noReply = breakdown.submittedCount - rejected - movedForward;
+
+  return {
+    total: breakdown.total,
+    submitted: breakdown.submittedCount,
+    noReply,
+    rejected,
+    movedForward,
+  };
+}
+
+export function milestones(items: readonly ArchiveInsightItem[]): MilestonesResult {
+  const offerEntries: MilestoneEntry[] = [];
+  const interviewEntries: MilestoneEntry[] = [];
+  const screeningEntries: MilestoneEntry[] = [];
+
+  for (const item of items) {
+    const status = normalizeStatus(item.status);
+    if (status !== 'offer' && status !== 'interview' && status !== 'screening') {
+      continue;
+    }
+
+    const rawDate = coerceText(item.date_applied);
+    const rawSource = coerceText(item.source);
+    const entry: MilestoneEntry = {
+      company: coerceText(item.company_name),
+      role: coerceText(item.role),
+      dateApplied: rawDate.length > 0 ? rawDate : null,
+      source: rawSource.length > 0 ? rawSource : null,
+    };
+
+    if (status === 'offer') offerEntries.push(entry);
+    else if (status === 'interview') interviewEntries.push(entry);
+    else screeningEntries.push(entry);
+  }
+
+  const byDateDescNullsLast = (a: MilestoneEntry, b: MilestoneEntry) =>
+    compareTextNullsLast(a.dateApplied ?? '', b.dateApplied ?? '', false);
+
+  return {
+    offers: offerEntries.sort(byDateDescNullsLast),
+    interviews: interviewEntries.sort(byDateDescNullsLast),
+    screenings: screeningEntries.sort(byDateDescNullsLast),
+  };
+}
+
+export function monthlySeries(items: readonly ArchiveInsightItem[]): MonthlySeriesResult {
+  const MAX_MONTHS = 60;
+  const monthCounts = new Map<string, number>();
+  let totalDated = 0;
+  let earliestMs = Infinity;
+  let latestMs = -Infinity;
+  let earliestMonthNum = Infinity;
+  let latestMonthNum = -Infinity;
+
+  for (const item of items) {
+    const parsed =
+      parseLeadingYearMonth(item.date_applied) ?? parseLeadingYearMonth(item.created_at);
+    if (!parsed) continue;
+
+    totalDated += 1;
+    monthCounts.set(parsed.month, (monthCounts.get(parsed.month) ?? 0) + 1);
+    if (parsed.ms < earliestMs) earliestMs = parsed.ms;
+    if (parsed.ms > latestMs) latestMs = parsed.ms;
+
+    const [yStr, mStr] = parsed.month.split('-');
+    const monthIndex = Number(yStr) * 12 + (Number(mStr) - 1);
+    if (monthIndex < earliestMonthNum) earliestMonthNum = monthIndex;
+    if (monthIndex > latestMonthNum) latestMonthNum = monthIndex;
+  }
+
+  if (totalDated === 0) {
+    return {
+      months: [],
+      peak: null,
+      applicationsPerWeek: 0,
+      dateRange: null,
+      truncated: false,
+    };
+  }
+
+  const spanMonths = latestMonthNum - earliestMonthNum + 1;
+  const truncated = spanMonths > MAX_MONTHS;
+  const startMonthNum = truncated ? latestMonthNum - MAX_MONTHS + 1 : earliestMonthNum;
+
+  const months: MonthlyActivityRow[] = [];
+  for (let idx = startMonthNum; idx <= latestMonthNum; idx += 1) {
+    const year = Math.floor(idx / 12);
+    const month = (idx % 12) + 1;
+    const key = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+    months.push({
+      month: key,
+      count: monthCounts.get(key) ?? 0,
+    });
+  }
+
+  let peak: MonthlyActivityRow | null = null;
+  for (const row of months) {
+    if (!peak || row.count > peak.count) {
+      peak = row;
+    }
+  }
+
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  const weeks = Math.max(1, Math.ceil((latestMs - earliestMs) / weekMs));
+
+  return {
+    months,
+    peak,
+    applicationsPerWeek: totalDated / weeks,
+    dateRange: {
+      from: months[0].month,
+      to: months[months.length - 1].month,
+    },
+    truncated,
+  };
+}
+
 export function averageFitSummary(items: readonly ArchiveInsightItem[]): FitSummaryResult {
   let roleSum = 0;
   let roleCount = 0;
@@ -421,7 +583,8 @@ export function averageFitSummary(items: readonly ArchiveInsightItem[]): FitSumm
 export function topTechStack(
   items: readonly ArchiveInsightItem[],
   limit = 10
-): LabelCountRow[] {
+): TechStackRow[] {
+  const total = items.length;
   const groups = new Map<string, { variants: Map<string, number>; count: number }>();
 
   for (const item of items) {
@@ -444,6 +607,7 @@ export function topTechStack(
     .map((entry) => ({
       label: pickMostCommonCasing(entry.variants),
       count: entry.count,
+      percent: total > 0 ? (entry.count / total) * 100 : 0,
     }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
     .slice(0, Math.max(0, limit));
