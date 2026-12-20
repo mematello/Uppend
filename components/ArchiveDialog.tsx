@@ -32,7 +32,7 @@ export interface ArchiveDialogProps {
   apps: DashboardApplication[];
   signedIn?: boolean;
   onClose: () => void;
-  onCreated: (meta: ApplicationArchiveMeta, archivedIds: string[] | null) => void;
+  onCreated: (meta: ApplicationArchiveMeta, archivedIds: string[]) => void;
 }
 
 export function ArchiveDialog({
@@ -134,7 +134,7 @@ export function ArchiveDialog({
     setServerError(null);
 
     try {
-      const ids = selectedIds.size === apps.length ? null : Array.from(selectedIds);
+      const ids = Array.from(selectedIds);
       const meta = await createArchive(signedIn, normalizedName, ids, removeAfterArchive);
       onCreated(meta, ids);
       onClose();

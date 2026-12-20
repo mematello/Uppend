@@ -631,10 +631,8 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
         onCreated={(meta, archivedIds) => {
           setArchiveBanner(meta);
           if (meta.removed) {
-            const removedSet = archivedIds ? new Set(archivedIds) : null;
-            const remaining = removedSet
-              ? applications.filter((app) => !removedSet.has(app.id))
-              : [];
+            const removedSet = new Set(archivedIds);
+            const remaining = applications.filter((app) => !removedSet.has(app.id));
             setApplications(remaining);
             const nextTotalPages = Math.ceil(remaining.length / pageSize) || 1;
             if (currentPage > nextTotalPages) {
