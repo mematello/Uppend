@@ -11,6 +11,7 @@ import { Alert } from '../../../../components/ui/Alert';
 import { Field } from '../../../../components/ui/Field';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { ArchiveSummary } from '../../../../components/ArchiveSummary';
+import { ArchiveInsights } from '../../../../components/ArchiveInsights';
 import { ApplicationArchive, RestoreResult } from '../../../../lib/types';
 import { deleteArchive, fetchArchiveById, restoreArchive } from '../../../../lib/data-source';
 import ArchiveDetailSkeleton from './ArchiveDetailSkeleton';
@@ -809,9 +810,7 @@ export default function ArchiveDetailClient({
           role="tabpanel"
           aria-labelledby="archive-tab-insights"
         >
-          <Panel className="p-5 mb-8">
-            <p className="text-sm text-muted-ink">Insights view</p>
-          </Panel>
+          <ArchiveInsights items={keyedItems} />
         </div>
       )}
 
