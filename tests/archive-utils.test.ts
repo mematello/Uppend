@@ -10,6 +10,7 @@ import {
   archiveSelectionState,
   statusCounts,
   selectionAfterStatusToggle,
+  formatMegabytes,
 } from '../lib/utils/archive';
 import { archiveCreateSchema, archiveImportSchema } from '../lib/utils/archive-schemas';
 
@@ -38,13 +39,13 @@ const EXPECTED_ARCHIVE_FIELDS = [
   'next_action_date',
   'interview_stage',
   'interview_notes',
+  'raw_jd',
   'created_at',
   'updated_at',
 ] as const;
 
 const EXCLUDED_FIELDS = [
   'user_id',
-  'raw_jd',
   'extraction_confidence',
   'reminder_enabled',
   'next_action_reminder_sent',
@@ -105,8 +106,8 @@ describe('buildArchiveSnapshot', () => {
     const result = buildArchiveSnapshot(input);
     expect(result).toHaveLength(1);
     expect(Object.keys(result[0]).sort()).toEqual([...EXPECTED_ARCHIVE_FIELDS].sort());
+    expect(result[0]).toHaveProperty('raw_jd', 'Very long raw job description');
     expect(result[0]).not.toHaveProperty('user_id');
-    expect(result[0]).not.toHaveProperty('raw_jd');
     expect(result[0]).not.toHaveProperty('extraction_confidence');
     expect(result[0]).not.toHaveProperty('reminder_enabled');
     expect(result[0]).not.toHaveProperty('next_action_reminder_sent');
@@ -155,9 +156,10 @@ describe('normalizeArchiveName', () => {
 describe('archiveCreateSchema', () => {
   const validUuid = '123e4567-e89b-12d3-a456-426614174000';
 
-  it('accepts valid name without ids or with valid uuid array', () => {
+  it('accepts valid name without ids or with valid uuid array and remove flag', () => {
     expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch' }).success).toBe(true);
-    expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch', ids: [validUuid] }).success).toBe(true);
+    expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch', ids: [validUuid], remove: true }).success).toBe(true);
+    expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch', remove: 'yes' }).success).toBe(false);
   });
 
   it('rejects non-string name, name > 200 chars, invalid uuid, or > 1000 ids', () => {
@@ -189,9 +191,15 @@ describe('archiveImportSchema', () => {
       archiveImportSchema.safeParse({
         name: 'Local Archive',
         created_at: '2026-12-01T10:00:00.000Z',
-        items: [validItem],
+        items: [{ ...validItem, raw_jd: 'Job text' }],
       }).success
     ).toBe(true);
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'Local Archive',
+        items: [{ ...validItem, raw_jd: 'a'.repeat(50001) }],
+      }).success
+    ).toBe(false);
   });
 
   it('strips unknown keys from parsed items', () => {
@@ -357,5 +365,14 @@ describe('selectionAfterStatusToggle', () => {
     const partial = new Set(['1']);
     selectionAfterStatusToggle(partial, apps, 'applied');
     expect([...partial]).toEqual(['1']);
+  });
+});
+
+describe('formatMegabytes', () => {
+  it('formats bytes to one decimal place in MiB', () => {
+    expect(formatMegabytes(0)).toBe('0.0');
+    expect(formatMegabytes(1048576)).toBe('1.0');
+    expect(formatMegabytes(26214400)).toBe('25.0');
+    expect(formatMegabytes(-100)).toBe('0.0');
   });
 });

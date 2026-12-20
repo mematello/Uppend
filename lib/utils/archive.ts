@@ -1,11 +1,20 @@
 import { ARCHIVE_FIELDS, ArchivedApplication } from '../types';
 
 export const ARCHIVE_LIMITS = {
-  MAX_ARCHIVES: 20,
+  MAX_ARCHIVES: 50,
   MAX_ITEMS: 1000,
-  MAX_BYTES: 2097152,
+  MAX_BYTES: 8388608,
+  MAX_TOTAL_BYTES: 26214400,
   NAME_MAX: 60,
 } as const;
+
+/**
+ * Formats a byte count in megabytes with one decimal place.
+ */
+export function formatMegabytes(bytes: number): string {
+  const safeBytes = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+  return (safeBytes / (1024 * 1024)).toFixed(1);
+}
 
 /**
  * Normalizes a user-supplied archive name by stripping zero-width/bidi characters,

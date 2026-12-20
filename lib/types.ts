@@ -75,6 +75,7 @@ export const ARCHIVE_FIELDS = [
   'next_action_date',
   'interview_stage',
   'interview_notes',
+  'raw_jd',
   'created_at',
   'updated_at',
 ] as const satisfies readonly (keyof Application)[];
@@ -85,12 +86,19 @@ export interface ApplicationArchiveMeta {
   id: string;
   name: string;
   item_count: number;
+  size_bytes?: number;
+  removed?: boolean;
   created_at: string;
 }
 
 export interface ApplicationArchive extends ApplicationArchiveMeta {
   items: ArchivedApplication[];
   schema_version: number;
+}
+
+export interface RestoreResult {
+  inserted: number;
+  skipped: number;
 }
 
 export interface Resume {
