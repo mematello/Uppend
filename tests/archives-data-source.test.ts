@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { User } from '@supabase/supabase-js';
 import {
   fetchArchives,
   fetchArchiveById,
@@ -7,7 +6,6 @@ import {
   deleteArchive,
 } from '../lib/data-source';
 
-const AUTH_USER = { id: 'user-123' } as User;
 const LOCAL_MODE_MSG = 'Archives need an account for now. Local Mode support is coming.';
 
 describe('Archives data-source', () => {
@@ -22,12 +20,12 @@ describe('Archives data-source', () => {
     vi.unstubAllGlobals();
   });
 
-  describe('null user (Local Mode)', () => {
+  describe('signedIn === false (Local Mode)', () => {
     it('rejects all archive functions with the expected message without calling fetch', async () => {
-      await expect(fetchArchives(null)).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(fetchArchiveById(null, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(createArchive(null, 'Batch', null)).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(deleteArchive(null, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
+      await expect(fetchArchives(false)).rejects.toThrow(LOCAL_MODE_MSG);
+      await expect(fetchArchiveById(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
+      await expect(createArchive(false, 'Batch', null)).rejects.toThrow(LOCAL_MODE_MSG);
+      await expect(deleteArchive(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
@@ -41,7 +39,7 @@ describe('Archives data-source', () => {
         json: async () => ({ data: items }),
       });
 
-      const res = await fetchArchives(AUTH_USER);
+      const res = await fetchArchives(true);
       expect(mockFetch).toHaveBeenCalledWith('/api/archives');
       expect(res).toEqual(items);
     });
@@ -53,7 +51,7 @@ describe('Archives data-source', () => {
         json: async () => ({ error: 'Failed to load archives' }),
       });
 
-      await expect(fetchArchives(AUTH_USER)).rejects.toThrow('Failed to load archives');
+      await expect(fetchArchives(true)).rejects.toThrow('Failed to load archives');
     });
   });
 
@@ -66,7 +64,7 @@ describe('Archives data-source', () => {
         json: async () => ({ data: archive }),
       });
 
-      const res = await fetchArchiveById(AUTH_USER, 'a1');
+      const res = await fetchArchiveById(true, 'a1');
       expect(mockFetch).toHaveBeenCalledWith('/api/archives/a1');
       expect(res).toEqual(archive);
     });
@@ -78,7 +76,7 @@ describe('Archives data-source', () => {
         json: async () => ({ error: 'Archive not found' }),
       });
 
-      const res = await fetchArchiveById(AUTH_USER, 'missing');
+      const res = await fetchArchiveById(true, 'missing');
       expect(res).toBeNull();
     });
 
@@ -89,7 +87,7 @@ describe('Archives data-source', () => {
         json: async () => ({ error: 'Invalid archive ID' }),
       });
 
-      await expect(fetchArchiveById(AUTH_USER, 'bad')).rejects.toThrow('Invalid archive ID');
+      await expect(fetchArchiveById(true, 'bad')).rejects.toThrow('Invalid archive ID');
     });
   });
 
@@ -102,7 +100,7 @@ describe('Archives data-source', () => {
         json: async () => ({ data: meta }),
       });
 
-      const res = await createArchive(AUTH_USER, 'All Apps', null);
+      const res = await createArchive(true, 'All Apps', null);
       expect(mockFetch).toHaveBeenCalledWith('/api/archives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -119,7 +117,7 @@ describe('Archives data-source', () => {
         json: async () => ({ data: meta }),
       });
 
-      const res = await createArchive(AUTH_USER, 'Selected', ['id-1', 'id-2']);
+      const res = await createArchive(true, 'Selected', ['id-1', 'id-2']);
       expect(mockFetch).toHaveBeenCalledWith('/api/archives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -135,7 +133,7 @@ describe('Archives data-source', () => {
         json: async () => ({ error: 'Archive limit reached (max 20)' }),
       });
 
-      await expect(createArchive(AUTH_USER, 'Batch', null)).rejects.toThrow(
+      await expect(createArchive(true, 'Batch', null)).rejects.toThrow(
         'Archive limit reached (max 20)'
       );
     });
@@ -149,7 +147,7 @@ describe('Archives data-source', () => {
         json: async () => ({ success: true }),
       });
 
-      await deleteArchive(AUTH_USER, 'a1');
+      await deleteArchive(true, 'a1');
       expect(mockFetch).toHaveBeenCalledWith('/api/archives/a1', {
         method: 'DELETE',
       });
@@ -162,7 +160,7 @@ describe('Archives data-source', () => {
         json: async () => ({ error: 'Failed to delete archive' }),
       });
 
-      await expect(deleteArchive(AUTH_USER, 'a1')).rejects.toThrow('Failed to delete archive');
+      await expect(deleteArchive(true, 'a1')).rejects.toThrow('Failed to delete archive');
     });
   });
 });

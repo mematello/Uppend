@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { User } from '@supabase/supabase-js';
 import Dialog from './ui/Dialog';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -12,6 +11,8 @@ import {
   archiveSelectionState,
   defaultArchiveName,
   normalizeArchiveName,
+  selectionAfterStatusToggle,
+  statusCounts,
 } from '../lib/utils/archive';
 import { statusLabel } from '../lib/utils/status-chip';
 
@@ -29,32 +30,42 @@ const STATUS_OPTIONS = [
 export interface ArchiveDialogProps {
   open: boolean;
   apps: DashboardApplication[];
+  signedIn?: boolean;
   onClose: () => void;
   onCreated: (meta: ApplicationArchiveMeta) => void;
 }
 
-export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogProps) {
+export function ArchiveDialog({
+  open,
+  apps,
+  signedIn = true,
+  onClose,
+  onCreated,
+}: ArchiveDialogProps) {
   const [mounted, setMounted] = useState(false);
   const [name, setName] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
+  const latestAppsRef = useRef(apps);
+  latestAppsRef.current = apps;
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    setName(defaultArchiveName(new Date()));
-    setStatusFilter('All');
-    setSelectedIds(new Set(apps.map((a) => a.id)));
-    setServerError(null);
-    setIsSubmitting(false);
-    isSubmittingRef.current = false;
-  }, [open, apps]);
+    if (open && !wasOpenRef.current) {
+      setName(defaultArchiveName(new Date()));
+      setSelectedIds(new Set(latestAppsRef.current.map((a) => a.id)));
+      setServerError(null);
+      setIsSubmitting(false);
+      isSubmittingRef.current = false;
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,13 +78,7 @@ export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogP
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  const visibleApps = useMemo(() => {
-    if (statusFilter === 'All') return apps;
-    return apps.filter((app) => app.status === statusFilter);
-  }, [apps, statusFilter]);
-
-  const allVisibleSelected =
-    visibleApps.length > 0 && visibleApps.every((app) => selectedIds.has(app.id));
+  const counts = useMemo(() => statusCounts(apps), [apps]);
 
   const selectionState = archiveSelectionState(selectedIds.size, name);
 
@@ -102,20 +107,16 @@ export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogP
     });
   };
 
-  const toggleVisible = () => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) {
-        for (const app of visibleApps) {
-          next.delete(app.id);
-        }
-      } else {
-        for (const app of visibleApps) {
-          next.add(app.id);
-        }
-      }
-      return next;
-    });
+  const handleSelectAll = () => {
+    setSelectedIds(new Set(apps.map((app) => app.id)));
+  };
+
+  const handleSelectNone = () => {
+    setSelectedIds(new Set());
+  };
+
+  const handleToggleStatus = (status: string) => {
+    setSelectedIds((prev) => selectionAfterStatusToggle(prev, apps, status));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -131,7 +132,7 @@ export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogP
 
     try {
       const ids = selectedIds.size === apps.length ? null : Array.from(selectedIds);
-      const meta = await createArchive({ id: 'auth' } as User, normalizedName, ids);
+      const meta = await createArchive(signedIn, normalizedName, ids);
       onCreated(meta);
       onClose();
     } catch (err: unknown) {
@@ -193,40 +194,46 @@ export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogP
           />
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
-          <div className="w-full sm:w-44">
-            <Field
-              variant="select"
-              aria-label="Filter applications by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-base"
-            >
-              <option value="All">All statuses</option>
-              {STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </Field>
-          </div>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={toggleVisible}
-            disabled={visibleApps.length === 0}
-            className="btn-secondary min-h-[44px] px-3 rounded-ledger text-sm font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+            onClick={handleSelectAll}
+            className="btn-secondary min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap"
           >
-            {allVisibleSelected ? 'Clear visible' : 'Select all visible'}
+            All ({apps.length})
           </button>
+          <button
+            type="button"
+            onClick={handleSelectNone}
+            className="btn-secondary min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap"
+          >
+            None
+          </button>
+          {STATUS_OPTIONS.filter((status) => (counts[status] ?? 0) > 0).map((status) => {
+            const count = counts[status] ?? 0;
+            const statusApps = apps.filter((app) => app.status === status);
+            const active =
+              statusApps.length > 0 && statusApps.every((app) => selectedIds.has(app.id));
+
+            return (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleToggleStatus(status)}
+                className={`${active ? 'btn-primary' : 'btn-secondary'} min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap`}
+              >
+                {statusLabel(status)} ({count})
+              </button>
+            );
+          })}
         </div>
 
         <div className="max-h-64 overflow-y-auto border border-hairline rounded-ledger divide-y divide-hairline bg-paper">
-          {visibleApps.length === 0 ? (
-            <p className="p-4 text-sm text-muted-ink text-center">
-              No applications match this status.
-            </p>
+          {apps.length === 0 ? (
+            <p className="p-4 text-sm text-muted-ink text-center">No applications available.</p>
           ) : (
-            visibleApps.map((app) => (
+            apps.map((app) => (
               <label
                 key={app.id}
                 className="flex items-center gap-3 px-3 py-2 min-h-[44px] cursor-pointer hover:bg-row-hover transition-colors"
@@ -239,7 +246,7 @@ export function ArchiveDialog({ open, apps, onClose, onCreated }: ArchiveDialogP
                 />
                 <span className="min-w-0 flex-1 text-sm text-ink truncate">
                   <span className="font-medium">{app.company_name}</span>
-                  <span className="text-muted-ink"> — {app.role}</span>
+                  <span className="text-muted-ink"> &mdash; {app.role}</span>
                 </span>
                 <span className="font-label text-xs uppercase tracking-wider text-muted-ink shrink-0">
                   {statusLabel(app.status)}

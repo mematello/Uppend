@@ -68,3 +68,38 @@ export function archiveSelectionState(
   }
   return { ok: true, reason: null };
 }
+
+/**
+ * Counts applications grouped by status.
+ */
+export function statusCounts(apps: readonly { status: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const app of apps) {
+    counts[app.status] = (counts[app.status] || 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * Returns a new Set with all applications of `status` toggled off if all are currently
+ * selected, or toggled on otherwise.
+ */
+export function selectionAfterStatusToggle(
+  selected: ReadonlySet<string>,
+  apps: readonly { id: string; status: string }[],
+  status: string
+): Set<string> {
+  const next = new Set(selected);
+  const matchingIds = apps.filter((app) => app.status === status).map((app) => app.id);
+  if (matchingIds.length === 0) return next;
+
+  const allSelected = matchingIds.every((id) => next.has(id));
+  for (const id of matchingIds) {
+    if (allSelected) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+  }
+  return next;
+}

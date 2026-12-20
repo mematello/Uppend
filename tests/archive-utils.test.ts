@@ -8,6 +8,8 @@ import {
   buildArchiveSnapshot,
   defaultArchiveName,
   archiveSelectionState,
+  statusCounts,
+  selectionAfterStatusToggle,
 } from '../lib/utils/archive';
 import { archiveCreateSchema, archiveImportSchema } from '../lib/utils/archive-schemas';
 
@@ -294,5 +296,39 @@ describe('lib/utils/archive.ts client bundle hygiene', () => {
   it('does not import or reference zod', () => {
     const src = readFileSync(join(process.cwd(), 'lib/utils/archive.ts'), 'utf8');
     expect(src).not.toContain('zod');
+  });
+});
+
+describe('statusCounts', () => {
+  it('counts applications per status', () => {
+    expect(
+      statusCounts([
+        { status: 'applied' },
+        { status: 'applied' },
+        { status: 'rejected' },
+      ])
+    ).toEqual({ applied: 2, rejected: 1 });
+    expect(statusCounts([])).toEqual({});
+  });
+});
+
+describe('selectionAfterStatusToggle', () => {
+  const apps = [
+    { id: '1', status: 'applied' },
+    { id: '2', status: 'applied' },
+    { id: '3', status: 'rejected' },
+  ];
+
+  it('selects all matching status when none or some are selected', () => {
+    const fromNone = selectionAfterStatusToggle(new Set(['3']), apps, 'applied');
+    expect([...fromNone].sort()).toEqual(['1', '2', '3']);
+
+    const fromPartial = selectionAfterStatusToggle(new Set(['1']), apps, 'applied');
+    expect([...fromPartial].sort()).toEqual(['1', '2']);
+  });
+
+  it('deselects all matching status when all of that status are selected', () => {
+    const fromAll = selectionAfterStatusToggle(new Set(['1', '2', '3']), apps, 'applied');
+    expect([...fromAll]).toEqual(['3']);
   });
 });

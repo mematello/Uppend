@@ -624,6 +624,7 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
       <ArchiveDialog
         open={isArchiveOpen}
         apps={applications}
+        signedIn={!isLocal}
         onClose={() => setIsArchiveOpen(false)}
         onCreated={(meta) => setArchiveBanner(meta)}
       />

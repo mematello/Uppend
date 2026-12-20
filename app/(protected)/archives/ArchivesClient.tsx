@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { User } from '@supabase/supabase-js';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Panel } from '../../../components/ui/Panel';
 import { Alert } from '../../../components/ui/Alert';
@@ -26,7 +25,7 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
     setIsLoading(true);
     setError(null);
 
-    fetchArchives({ id: 'auth' } as User)
+    fetchArchives(!isLocal)
       .then((data) => {
         if (active) setArchives(data);
       })
@@ -52,7 +51,7 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
     setError(null);
 
     try {
-      await deleteArchive({ id: 'auth' } as User, target.id);
+      await deleteArchive(!isLocal, target.id);
       setArchives((prev) => prev.filter((item) => item.id !== target.id));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete archive');

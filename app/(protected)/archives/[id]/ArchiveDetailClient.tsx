@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, Trash2 } from 'lucide-react';
-import { User } from '@supabase/supabase-js';
 import { PageHeader } from '../../../../components/ui/PageHeader';
 import { Panel } from '../../../../components/ui/Panel';
 import { Chip } from '../../../../components/ui/Chip';
@@ -55,7 +54,7 @@ export default function ArchiveDetailClient({
     setError(null);
     setNotFound(false);
 
-    fetchArchiveById({ id: 'auth' } as User, archiveId)
+    fetchArchiveById(!isLocal, archiveId)
       .then((data) => {
         if (!active) return;
         if (!data) {
@@ -97,7 +96,7 @@ export default function ArchiveDetailClient({
     setError(null);
 
     try {
-      await deleteArchive({ id: 'auth' } as User, archive.id);
+      await deleteArchive(!isLocal, archive.id);
       router.push('/archives');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete archive');

@@ -112,23 +112,22 @@ export async function fetchApplicationById(user: User | null, id: string): Promi
 
 const ARCHIVE_AUTH_ERROR = 'Archives need an account for now. Local Mode support is coming.';
 
-function requireArchiveUser(user: User | null): User {
-  if (!user) {
+function requireArchiveSignedIn(signedIn: boolean): void {
+  if (!signedIn) {
     throw new Error(ARCHIVE_AUTH_ERROR);
   }
-  return user;
 }
 
-export async function fetchArchives(user: User | null): Promise<ApplicationArchiveMeta[]> {
-  requireArchiveUser(user);
+export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchiveMeta[]> {
+  requireArchiveSignedIn(signedIn);
   const res = await fetch('/api/archives');
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || 'Failed to fetch archives');
   return (result.data ?? []) as ApplicationArchiveMeta[];
 }
 
-export async function fetchArchiveById(user: User | null, id: string): Promise<ApplicationArchive | null> {
-  requireArchiveUser(user);
+export async function fetchArchiveById(signedIn: boolean, id: string): Promise<ApplicationArchive | null> {
+  requireArchiveSignedIn(signedIn);
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`);
   if (res.status === 404) return null;
   const result = await res.json();
@@ -137,11 +136,11 @@ export async function fetchArchiveById(user: User | null, id: string): Promise<A
 }
 
 export async function createArchive(
-  user: User | null,
+  signedIn: boolean,
   name: string,
   ids: string[] | null
 ): Promise<ApplicationArchiveMeta> {
-  requireArchiveUser(user);
+  requireArchiveSignedIn(signedIn);
   const res = await fetch('/api/archives', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -152,8 +151,8 @@ export async function createArchive(
   return result.data as ApplicationArchiveMeta;
 }
 
-export async function deleteArchive(user: User | null, id: string): Promise<void> {
-  requireArchiveUser(user);
+export async function deleteArchive(signedIn: boolean, id: string): Promise<void> {
+  requireArchiveSignedIn(signedIn);
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
