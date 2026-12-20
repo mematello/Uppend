@@ -419,6 +419,24 @@ describe('archive-insights utils', () => {
         { company: 'E', role: 'R5', dateApplied: null, source: null },
       ]);
     });
+
+    it('normalizes ISO timestamps to YYYY-MM-DD and turns malformed dates into null sorted last', () => {
+      const items: ArchiveInsightItem[] = [
+        { company_name: 'A', role: 'R1', status: 'offer', date_applied: 'Dec 5' },
+        { company_name: 'B', role: 'R2', status: 'offer', date_applied: '2026-03-01T10:00:00Z' },
+        { company_name: 'C', role: 'R3', status: 'offer', date_applied: 'garbage' },
+        { company_name: 'D', role: 'R4', status: 'offer', date_applied: 20260301 },
+        { company_name: 'E', role: 'R5', status: 'offer', date_applied: '2026-04-15' },
+      ];
+      const res = milestones(items);
+      expect(res.offers).toEqual([
+        { company: 'E', role: 'R5', dateApplied: '2026-04-15', source: null },
+        { company: 'B', role: 'R2', dateApplied: '2026-03-01', source: null },
+        { company: 'A', role: 'R1', dateApplied: null, source: null },
+        { company: 'C', role: 'R3', dateApplied: null, source: null },
+        { company: 'D', role: 'R4', dateApplied: null, source: null },
+      ]);
+    });
   });
 
   describe('monthlySeries', () => {

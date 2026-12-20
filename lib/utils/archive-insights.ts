@@ -460,11 +460,12 @@ export function milestones(items: readonly ArchiveInsightItem[]): MilestonesResu
     }
 
     const rawDate = coerceText(item.date_applied);
+    const dateApplied = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : null;
     const rawSource = coerceText(item.source);
     const entry: MilestoneEntry = {
       company: coerceText(item.company_name),
       role: coerceText(item.role),
-      dateApplied: rawDate.length > 0 ? rawDate : null,
+      dateApplied,
       source: rawSource.length > 0 ? rawSource : null,
     };
 
