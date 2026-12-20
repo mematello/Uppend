@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronDown, ExternalLink, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../../components/ui/PageHeader';
 import { Panel } from '../../../../components/ui/Panel';
 import { Chip } from '../../../../components/ui/Chip';
 import { Alert } from '../../../../components/ui/Alert';
+import { Field } from '../../../../components/ui/Field';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { ApplicationArchive, RestoreResult } from '../../../../lib/types';
 import { deleteArchive, fetchArchiveById, restoreArchive } from '../../../../lib/data-source';
@@ -15,12 +16,30 @@ import ArchiveDetailSkeleton from './ArchiveDetailSkeleton';
 import { averageFit, formatMonthDay } from '../../../../lib/utils/ledger-format';
 import { safeExternalUrl } from '../../../../lib/utils/safe-url';
 import { STATUS_CHIP, statusLabel } from '../../../../lib/utils/status-chip';
+import {
+  ARCHIVE_STATUSES,
+  ArchiveInsightItem,
+  ArchiveSortField,
+  filterArchiveItems,
+  sortArchiveItems,
+} from '../../../../lib/utils/archive-insights';
 
 const PRIORITY_BADGE: Record<string, string> = {
   high: 'border border-ink text-ink font-semibold',
   medium: 'border border-field-border text-ink',
   low: 'border border-hairline text-muted-ink',
 };
+
+const SORT_COLUMNS: { field: ArchiveSortField; label: string; widthClass: string; defaultAsc: boolean }[] = [
+  { field: 'company_name', label: 'Company', widthClass: 'w-[24%]', defaultAsc: true },
+  { field: 'role', label: 'Role', widthClass: 'w-[24%]', defaultAsc: true },
+  { field: 'status', label: 'Status', widthClass: 'w-[14%]', defaultAsc: true },
+  { field: 'date_applied', label: 'Applied', widthClass: 'w-[12%]', defaultAsc: false },
+  { field: 'fit', label: 'Fit', widthClass: 'w-[8%]', defaultAsc: false },
+  { field: 'priority', label: 'Priority', widthClass: 'w-[10%]', defaultAsc: false },
+];
+
+type KeyedArchiveItem = ArchiveInsightItem & Record<string, unknown> & { __rowKey: string };
 
 function asText(value: unknown, fallback = '\u2014'): string {
   const s = String(value ?? '').trim();
@@ -49,6 +68,10 @@ export default function ArchiveDetailClient({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [sortField, setSortField] = useState<ArchiveSortField | null>(null);
+  const [sortAsc, setSortAsc] = useState(true);
   const isRestoringRef = useRef(false);
 
   useEffect(() => {
@@ -202,7 +225,49 @@ export default function ArchiveDetailClient({
     day: 'numeric',
   });
 
-  const items = Array.isArray(archive.items) ? archive.items : [];
+  const items = useMemo(
+    () => (archive && Array.isArray(archive.items) ? archive.items : []),
+    [archive]
+  );
+
+  const keyedItems = useMemo<KeyedArchiveItem[]>(
+    () =>
+      items.map((rawItem, idx) => {
+        const item =
+          rawItem && typeof rawItem === 'object'
+            ? (rawItem as unknown as Record<string, unknown>)
+            : {};
+        return {
+          ...item,
+          __rowKey: `${String(item.id ?? 'row')}-${idx}`,
+        };
+      }),
+    [items]
+  );
+
+  const displayedItems = useMemo(() => {
+    const filtered = filterArchiveItems(keyedItems, {
+      query: searchQuery,
+      status: statusFilter,
+    });
+    return sortArchiveItems(filtered, sortField, sortAsc);
+  }, [keyedItems, searchQuery, statusFilter, sortField, sortAsc]);
+
+  const hasActiveFilter = searchQuery.trim().length > 0 || statusFilter !== 'All';
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('All');
+  };
+
+  const handleSort = (field: ArchiveSortField, defaultAsc: boolean) => {
+    if (sortField === field) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortField(field);
+      setSortAsc(defaultAsc);
+    }
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
@@ -261,37 +326,153 @@ export default function ArchiveDetailClient({
         </p>
       )}
 
+      <Panel className="p-4 mb-4">
+        <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+          <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1">
+            <div className="w-full sm:w-72">
+              <Field
+                variant="input"
+                type="text"
+                placeholder="Search company or role..."
+                aria-label="Search applications"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<Search className="h-4 w-4" aria-hidden="true" />}
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <Field
+                variant="select"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All statuses</option>
+                {ARCHIVE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {statusLabel(status)}
+                  </option>
+                ))}
+              </Field>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between md:justify-end gap-3">
+            <span className="font-label text-xs uppercase tracking-wider text-muted-ink">
+              Showing {displayedItems.length} of {keyedItems.length}
+            </span>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="btn-secondary min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex md:hidden items-center gap-2 mt-3 pt-3 border-t border-hairline">
+          <div className="flex-1 min-w-0">
+            <Field
+              variant="select"
+              aria-label="Sort by"
+              value={sortField ?? ''}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (!value) {
+                  setSortField(null);
+                  setSortAsc(true);
+                  return;
+                }
+                const nextField = value as ArchiveSortField;
+                const col = SORT_COLUMNS.find((c) => c.field === nextField);
+                setSortField(nextField);
+                setSortAsc(col ? col.defaultAsc : true);
+              }}
+            >
+              <option value="">Sort by: Stored order</option>
+              {SORT_COLUMNS.map((col) => (
+                <option key={col.field} value={col.field}>
+                  Sort by: {col.label}
+                </option>
+              ))}
+            </Field>
+          </div>
+          <button
+            type="button"
+            disabled={sortField === null}
+            onClick={() => setSortAsc((prev) => !prev)}
+            aria-label={sortAsc ? 'Sort descending' : 'Sort ascending'}
+            className="btn-secondary min-h-[44px] min-w-[44px] px-3 rounded-ledger inline-flex items-center justify-center shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {sortAsc ? (
+              <ChevronUp className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </Panel>
+
+      {displayedItems.length === 0 ? (
+        <Panel className="p-8 text-center mb-8">
+          <p className="text-sm text-muted-ink mb-4">No applications match your filters.</p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium"
+            >
+              Clear filters
+            </button>
+          )}
+        </Panel>
+      ) : (
       <Panel className="overflow-hidden md:overflow-x-auto mb-8">
         <table className="w-full text-left border-collapse block md:table md:table-fixed min-w-full md:min-w-[800px]">
           <thead className="bg-paper border-b border-hairline hidden md:table-header-group">
             <tr>
-              <th className="w-[24%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Company
-              </th>
-              <th className="w-[24%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Role
-              </th>
-              <th className="w-[14%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Status
-              </th>
-              <th className="w-[12%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Applied
-              </th>
-              <th className="w-[8%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Fit
-              </th>
-              <th className="w-[10%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
-                Priority
-              </th>
+              {SORT_COLUMNS.map((col) => {
+                const isActive = sortField === col.field;
+                const ariaSort = isActive
+                  ? sortAsc
+                    ? 'ascending'
+                    : 'descending'
+                  : 'none';
+                return (
+                  <th
+                    key={col.field}
+                    aria-sort={ariaSort}
+                    className={`${col.widthClass} px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort(col.field, col.defaultAsc)}
+                      className="inline-flex items-center gap-1 font-label uppercase text-xs tracking-wider text-muted-ink hover:text-ink focus-ink rounded-ledger transition-colors"
+                    >
+                      <span>{col.label}</span>
+                      <span className="w-4 h-4 inline-flex items-center justify-center shrink-0 text-ink">
+                        {isActive &&
+                          (sortAsc ? (
+                            <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                          ))}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
               <th className="w-14 px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline text-right">
                 <span className="sr-only">Details</span>
               </th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group divide-y divide-hairline">
-            {items.map((rawItem, idx) => {
-              const item = rawItem as unknown as Record<string, unknown>;
-              const rowKey = `${String(item.id ?? 'row')}-${idx}`;
+            {displayedItems.map((item) => {
+              const rowKey = item.__rowKey;
               const isExpanded = expandedIds.has(rowKey);
 
               const company = asText(item.company_name);
@@ -512,6 +693,7 @@ export default function ArchiveDetailClient({
           </tbody>
         </table>
       </Panel>
+      )}
 
       <ConfirmDialog
         open={showRestoreConfirm}
