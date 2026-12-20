@@ -229,28 +229,28 @@ export default function ArchiveDetailClient({
       )}
 
       <Panel className="overflow-hidden md:overflow-x-auto mb-8">
-        <table className="w-full text-left border-collapse block md:table min-w-full md:min-w-[800px]">
+        <table className="w-full text-left border-collapse block md:table md:table-fixed min-w-full md:min-w-[800px]">
           <thead className="bg-paper border-b border-hairline hidden md:table-header-group">
             <tr>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[24%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Company
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[24%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Role
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[14%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Status
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[12%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Applied
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[8%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Fit
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
+              <th className="w-[10%] px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline">
                 Priority
               </th>
-              <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline text-right">
+              <th className="w-14 px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline text-right">
                 <span className="sr-only">Details</span>
               </th>
             </tr>
@@ -283,9 +283,9 @@ export default function ArchiveDetailClient({
               return (
                 <React.Fragment key={rowKey}>
                   <tr className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 md:table-row p-4 md:p-0 border-b md:border-b-0 border-hairline last:border-0 hover:bg-row-hover transition-colors duration-150 group">
-                    <td className="col-span-2 col-start-1 row-start-1 font-display text-lg leading-tight text-ink md:font-sans md:text-sm md:font-medium md:p-4 md:table-cell">
+                    <td className="col-span-2 col-start-1 row-start-1 min-w-0 font-display text-lg leading-tight text-ink md:font-sans md:text-sm md:font-medium md:p-4 md:table-cell">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="min-w-0 md:max-w-[12rem] md:truncate" title={company}>
+                        <span className="min-w-0 break-words md:truncate" title={company}>
                           {company}
                         </span>
                         {jobUrl && (
@@ -301,7 +301,7 @@ export default function ArchiveDetailClient({
                         )}
                       </div>
                     </td>
-                    <td className="col-span-3 row-start-2 text-sm text-muted-ink md:p-4 md:table-cell">
+                    <td className="col-span-3 row-start-2 min-w-0 break-words text-sm text-muted-ink md:p-4 md:table-cell">
                       {role}
                     </td>
                     <td className="col-start-3 row-start-1 justify-self-end md:p-4 md:table-cell">
@@ -333,7 +333,7 @@ export default function ArchiveDetailClient({
                         <span className="hidden md:inline text-muted-ink">&mdash;</span>
                       )}
                     </td>
-                    <td className="col-span-3 row-start-4 md:p-4 md:table-cell md:text-right">
+                    <td className="col-span-3 row-start-4 md:w-14 md:p-4 md:table-cell md:text-right">
                       <button
                         type="button"
                         aria-label={isExpanded ? 'Hide details' : 'Show details'}
@@ -359,6 +359,7 @@ export default function ArchiveDetailClient({
                   {isExpanded && (
                     <tr className="block md:table-row bg-paper">
                       <td colSpan={7} className="block md:table-cell p-4 sm:p-5 border-t border-hairline">
+                        <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
                           <div>
                             <dt className="font-label text-xs uppercase tracking-wider text-muted-ink">
@@ -468,6 +469,7 @@ export default function ArchiveDetailClient({
                             </dd>
                           </div>
                         </dl>
+                        </div>
                       </td>
                     </tr>
                   )}
