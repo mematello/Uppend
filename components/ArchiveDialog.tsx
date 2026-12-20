@@ -32,7 +32,7 @@ export interface ArchiveDialogProps {
   apps: DashboardApplication[];
   signedIn?: boolean;
   onClose: () => void;
-  onCreated: (meta: ApplicationArchiveMeta) => void;
+  onCreated: (meta: ApplicationArchiveMeta, archivedIds: string[] | null) => void;
 }
 
 export function ArchiveDialog({
@@ -45,6 +45,7 @@ export function ArchiveDialog({
   const [mounted, setMounted] = useState(false);
   const [name, setName] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [removeAfterArchive, setRemoveAfterArchive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
@@ -60,6 +61,7 @@ export function ArchiveDialog({
     if (open && !wasOpenRef.current) {
       setName(defaultArchiveName(new Date()));
       setSelectedIds(new Set(latestAppsRef.current.map((a) => a.id)));
+      setRemoveAfterArchive(true);
       setServerError(null);
       setIsSubmitting(false);
       isSubmittingRef.current = false;
@@ -133,8 +135,8 @@ export function ArchiveDialog({
 
     try {
       const ids = selectedIds.size === apps.length ? null : Array.from(selectedIds);
-      const meta = await createArchive(signedIn, normalizedName, ids);
-      onCreated(meta);
+      const meta = await createArchive(signedIn, normalizedName, ids, removeAfterArchive);
+      onCreated(meta, ids);
       onClose();
     } catch (err: unknown) {
       setServerError(err instanceof Error ? err.message : 'Failed to create archive');
@@ -171,7 +173,7 @@ export function ArchiveDialog({
             disabled={!selectionState.ok || isSubmitting}
             className="px-4 rounded-ledger disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? 'Creating...' : 'Create archive'}
+            {isSubmitting ? 'Creating...' : removeAfterArchive ? 'Archive and remove' : 'Create archive'}
           </Button>
         </>
       }
@@ -268,6 +270,21 @@ export function ArchiveDialog({
           <span>
             {selectedIds.size} of {apps.length} selected
           </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-3 min-h-[44px] cursor-pointer text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={removeAfterArchive}
+              onChange={(e) => setRemoveAfterArchive(e.target.checked)}
+              className="w-4 h-4 accent-ink shrink-0"
+            />
+            <span>Remove from dashboard after archiving</span>
+          </label>
+          <p className="text-xs text-muted-ink">
+            Your streak, weekly count, goal and heatmap only count applications on your dashboard. Restoring an archive brings them back.
+          </p>
         </div>
 
         {validationMessage && (

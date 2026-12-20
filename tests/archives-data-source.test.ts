@@ -4,6 +4,7 @@ import {
   fetchArchiveById,
   createArchive,
   deleteArchive,
+  restoreArchive,
 } from '../lib/data-source';
 
 const LOCAL_MODE_MSG = 'Archives need an account for now. Local Mode support is coming.';
@@ -26,6 +27,7 @@ describe('Archives data-source', () => {
       await expect(fetchArchiveById(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
       await expect(createArchive(false, 'Batch', null)).rejects.toThrow(LOCAL_MODE_MSG);
       await expect(deleteArchive(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
+      await expect(restoreArchive(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });
@@ -104,24 +106,24 @@ describe('Archives data-source', () => {
       expect(mockFetch).toHaveBeenCalledWith('/api/archives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'All Apps' }),
+        body: JSON.stringify({ name: 'All Apps', remove: false }),
       });
       expect(res).toEqual(meta);
     });
 
-    it('sends POST /api/archives with ids array when provided', async () => {
-      const meta = { id: 'a2', name: 'Selected', item_count: 2, created_at: '2026-12-20' };
+    it('sends POST /api/archives with ids array and remove=true when provided', async () => {
+      const meta = { id: 'a2', name: 'Selected', item_count: 2, created_at: '2026-12-20', removed: true };
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 201,
         json: async () => ({ data: meta }),
       });
 
-      const res = await createArchive(true, 'Selected', ['id-1', 'id-2']);
+      const res = await createArchive(true, 'Selected', ['id-1', 'id-2'], true);
       expect(mockFetch).toHaveBeenCalledWith('/api/archives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Selected', ids: ['id-1', 'id-2'] }),
+        body: JSON.stringify({ name: 'Selected', ids: ['id-1', 'id-2'], remove: true }),
       });
       expect(res).toEqual(meta);
     });
@@ -161,6 +163,33 @@ describe('Archives data-source', () => {
       });
 
       await expect(deleteArchive(true, 'a1')).rejects.toThrow('Failed to delete archive');
+    });
+  });
+
+  describe('restoreArchive', () => {
+    it('calls POST /api/archives/[id]/restore and returns result.data', async () => {
+      const restored = { inserted: 4, skipped: 1 };
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: restored }),
+      });
+
+      const res = await restoreArchive(true, 'a1');
+      expect(mockFetch).toHaveBeenCalledWith('/api/archives/a1/restore', {
+        method: 'POST',
+      });
+      expect(res).toEqual(restored);
+    });
+
+    it('propagates API error message on non-ok response', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        json: async () => ({ error: 'Archive not found' }),
+      });
+
+      await expect(restoreArchive(true, 'a1')).rejects.toThrow('Archive not found');
     });
   });
 });

@@ -436,7 +436,9 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
 
       {archiveBanner && (
         <p role="status" className="text-sm text-ink mb-3">
-          Archived {archiveBanner.item_count} applications as {archiveBanner.name}.{' '}
+          {archiveBanner.removed
+            ? `Archived ${archiveBanner.item_count} applications as ${archiveBanner.name} and removed them from the dashboard.`
+            : `Archived ${archiveBanner.item_count} applications as ${archiveBanner.name}.`}{' '}
           <Link href="/archives" className="link-ink font-medium">
             View archives
           </Link>
@@ -626,7 +628,22 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
         apps={applications}
         signedIn={!isLocal}
         onClose={() => setIsArchiveOpen(false)}
-        onCreated={(meta) => setArchiveBanner(meta)}
+        onCreated={(meta, archivedIds) => {
+          setArchiveBanner(meta);
+          if (meta.removed) {
+            const removedSet = archivedIds ? new Set(archivedIds) : null;
+            const remaining = removedSet
+              ? applications.filter((app) => !removedSet.has(app.id))
+              : [];
+            setApplications(remaining);
+            const nextTotalPages = Math.ceil(remaining.length / pageSize) || 1;
+            if (currentPage > nextTotalPages) {
+              setCurrentPage(nextTotalPages);
+              sessionStorage.setItem('dashboard_current_page', String(nextTotalPages));
+            }
+            router.refresh();
+          }
+        }}
       />
 
     </div>

@@ -1,22 +1,26 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Panel } from '../../../components/ui/Panel';
 import { Alert } from '../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { ApplicationArchiveMeta } from '../../../lib/types';
-import { deleteArchive, fetchArchives } from '../../../lib/data-source';
-import { ARCHIVE_LIMITS } from '../../../lib/utils/archive';
+import { ApplicationArchiveMeta, RestoreResult } from '../../../lib/types';
+import { deleteArchive, fetchArchives, restoreArchive } from '../../../lib/data-source';
+import { ARCHIVE_LIMITS, formatMegabytes } from '../../../lib/utils/archive';
 
 export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
   const [archives, setArchives] = useState<ApplicationArchiveMeta[]>([]);
   const [isLoading, setIsLoading] = useState(!isLocal);
   const [error, setError] = useState<string | null>(null);
+  const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ApplicationArchiveMeta | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<ApplicationArchiveMeta | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const isRestoringRef = useRef(false);
 
   useEffect(() => {
     if (isLocal) return;
@@ -25,7 +29,7 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
     setIsLoading(true);
     setError(null);
 
-    fetchArchives(!isLocal)
+    fetchArchives(true)
       .then((data) => {
         if (active) setArchives(data);
       })
@@ -60,6 +64,28 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
     }
   };
 
+  const handleConfirmRestore = async () => {
+    if (!pendingRestore || isRestoringRef.current) return;
+    const target = pendingRestore;
+    setPendingRestore(null);
+    isRestoringRef.current = true;
+    setRestoringId(target.id);
+    setError(null);
+    setRestoreResult(null);
+
+    try {
+      const result = await restoreArchive(!isLocal, target.id);
+      setRestoreResult(result);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to restore archive');
+    } finally {
+      isRestoringRef.current = false;
+      setRestoringId(null);
+    }
+  };
+
+  const totalBytes = archives.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
       <Link
@@ -82,8 +108,17 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
       ) : (
         <div className="space-y-4">
           <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
-            {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives
+            {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives, {formatMegabytes(totalBytes)} MB of 25 MB used
           </div>
+
+          {restoreResult && (
+            <p role="status" className="text-sm text-ink">
+              Restored {restoreResult.inserted}, skipped {restoreResult.skipped}.{' '}
+              <Link href="/dashboard" className="link-ink font-medium">
+                Go to dashboard
+              </Link>
+            </p>
+          )}
 
           {error && (
             <p role="status" className="text-sm text-red-700 dark:text-red-400">
@@ -127,21 +162,46 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
                         </div>
                       </Link>
 
-                      <button
-                        type="button"
-                        disabled={deletingId === archive.id}
-                        onClick={() => setPendingDelete(archive)}
-                        className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                        {deletingId === archive.id ? 'Deleting...' : 'Delete'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={restoringId === archive.id || deletingId === archive.id}
+                          onClick={() => setPendingRestore(archive)}
+                          className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                          {restoringId === archive.id ? 'Restoring...' : 'Restore'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={deletingId === archive.id || restoringId === archive.id}
+                          onClick={() => setPendingDelete(archive)}
+                          className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          {deletingId === archive.id ? 'Deleting...' : 'Delete'}
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             )}
           </Panel>
+
+          <ConfirmDialog
+            open={pendingRestore !== null}
+            eyebrow="Restore archive"
+            message={
+              pendingRestore
+                ? `Add ${pendingRestore.item_count} applications from "${pendingRestore.name}" to your dashboard? Applications you already have with the same company, role and date applied are skipped. The archive is kept.`
+                : ''
+            }
+            confirmLabel="Restore archive"
+            onConfirm={handleConfirmRestore}
+            onCancel={() => setPendingRestore(null)}
+          />
 
           <ConfirmDialog
             open={pendingDelete !== null}

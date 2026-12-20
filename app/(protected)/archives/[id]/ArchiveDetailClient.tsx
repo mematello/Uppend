@@ -1,16 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ExternalLink, RotateCcw, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../../components/ui/PageHeader';
 import { Panel } from '../../../../components/ui/Panel';
 import { Chip } from '../../../../components/ui/Chip';
 import { Alert } from '../../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
-import { ApplicationArchive } from '../../../../lib/types';
-import { deleteArchive, fetchArchiveById } from '../../../../lib/data-source';
+import { ApplicationArchive, RestoreResult } from '../../../../lib/types';
+import { deleteArchive, fetchArchiveById, restoreArchive } from '../../../../lib/data-source';
 import { averageFit, formatMonthDay } from '../../../../lib/utils/ledger-format';
 import { safeExternalUrl } from '../../../../lib/utils/safe-url';
 import { STATUS_CHIP, statusLabel } from '../../../../lib/utils/status-chip';
@@ -44,7 +44,11 @@ export default function ArchiveDetailClient({
   const [error, setError] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
+  const isRestoringRef = useRef(false);
 
   useEffect(() => {
     if (isLocal) return;
@@ -101,6 +105,25 @@ export default function ArchiveDetailClient({
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete archive');
       setIsDeleting(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!archive || isRestoringRef.current) return;
+    setShowRestoreConfirm(false);
+    isRestoringRef.current = true;
+    setIsRestoring(true);
+    setError(null);
+    setRestoreResult(null);
+
+    try {
+      const result = await restoreArchive(!isLocal, archive.id);
+      setRestoreResult(result);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to restore archive');
+    } finally {
+      isRestoringRef.current = false;
+      setIsRestoring(false);
     }
   };
 
@@ -206,21 +229,41 @@ export default function ArchiveDetailClient({
         title={asText(archive.name, 'Untitled archive')}
         className="mb-2"
         actions={
-          <button
-            type="button"
-            disabled={isDeleting}
-            onClick={() => setShowDeleteConfirm(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-            {isDeleting ? 'Deleting...' : 'Delete'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isRestoring || isDeleting}
+              onClick={() => setShowRestoreConfirm(true)}
+              className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              {isRestoring ? 'Restoring...' : 'Restore'}
+            </button>
+            <button
+              type="button"
+              disabled={isDeleting || isRestoring}
+              onClick={() => setShowDeleteConfirm(true)}
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
         }
       />
 
       <p className="font-label text-xs uppercase tracking-wider text-muted-ink mb-6">
         {archive.item_count} applications archived on {archivedDate}
       </p>
+
+      {restoreResult && (
+        <p role="status" className="text-sm text-ink mb-4">
+          Restored {restoreResult.inserted}, skipped {restoreResult.skipped}.{' '}
+          <Link href="/dashboard" className="link-ink font-medium">
+            Go to dashboard
+          </Link>
+        </p>
+      )}
 
       {error && (
         <p role="status" className="text-sm text-red-700 dark:text-red-400 mb-4">
@@ -479,6 +522,15 @@ export default function ArchiveDetailClient({
           </tbody>
         </table>
       </Panel>
+
+      <ConfirmDialog
+        open={showRestoreConfirm}
+        eyebrow="Restore archive"
+        message={`Add ${archive.item_count} applications from "${asText(archive.name, 'this archive')}" to your dashboard? Applications you already have with the same company, role and date applied are skipped. The archive is kept.`}
+        confirmLabel="Restore archive"
+        onConfirm={handleConfirmRestore}
+        onCancel={() => setShowRestoreConfirm(false)}
+      />
 
       <ConfirmDialog
         open={showDeleteConfirm}
