@@ -6,6 +6,8 @@ import {
   buildArchiveSnapshot,
   archiveCreateSchema,
   archiveImportSchema,
+  defaultArchiveName,
+  archiveSelectionState,
 } from '../lib/utils/archive';
 
 const EXPECTED_ARCHIVE_FIELDS = [
@@ -263,5 +265,26 @@ describe('archiveImportSchema', () => {
         items: [validItem],
       }).success
     ).toBe(false);
+  });
+});
+
+describe('defaultArchiveName', () => {
+  it('formats local date parts as Archive YYYY-MM-DD', () => {
+    const d = new Date(2026, 11, 5, 14, 30, 0);
+    expect(defaultArchiveName(d)).toBe('Archive 2026-12-05');
+  });
+});
+
+describe('archiveSelectionState', () => {
+  it('returns ok when count is 1..1000 and name is valid', () => {
+    expect(archiveSelectionState(1, 'Q4 Batch')).toEqual({ ok: true, reason: null });
+    expect(archiveSelectionState(1000, 'Q4 Batch')).toEqual({ ok: true, reason: null });
+  });
+
+  it('returns too_many, none, or name for invalid inputs', () => {
+    expect(archiveSelectionState(1001, 'Q4 Batch')).toEqual({ ok: false, reason: 'too_many' });
+    expect(archiveSelectionState(0, 'Q4 Batch')).toEqual({ ok: false, reason: 'none' });
+    expect(archiveSelectionState(5, '   ')).toEqual({ ok: false, reason: 'name' });
+    expect(archiveSelectionState(5, 'a'.repeat(61))).toEqual({ ok: false, reason: 'name' });
   });
 });

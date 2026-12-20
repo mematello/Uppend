@@ -118,3 +118,34 @@ export function mapArchiveRpcError(message?: string | null): { status: number; e
   }
   return { status: 500, error: 'Internal server error' };
 }
+
+/**
+ * Returns a default archive name formatted as 'Archive YYYY-MM-DD' using local date parts.
+ */
+export function defaultArchiveName(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `Archive ${year}-${month}-${day}`;
+}
+
+export type ArchiveSelectionReason = 'name' | 'none' | 'too_many' | null;
+
+/**
+ * Evaluates whether the current archive selection count and name are valid for submission.
+ */
+export function archiveSelectionState(
+  selectedCount: number,
+  name: string
+): { ok: boolean; reason: ArchiveSelectionReason } {
+  if (selectedCount > ARCHIVE_LIMITS.MAX_ITEMS) {
+    return { ok: false, reason: 'too_many' };
+  }
+  if (selectedCount <= 0) {
+    return { ok: false, reason: 'none' };
+  }
+  if (normalizeArchiveName(name) === null) {
+    return { ok: false, reason: 'name' };
+  }
+  return { ok: true, reason: null };
+}
