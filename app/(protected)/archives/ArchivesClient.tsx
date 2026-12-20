@@ -1,0 +1,164 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Trash2 } from 'lucide-react';
+import { User } from '@supabase/supabase-js';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Panel } from '../../../components/ui/Panel';
+import { Alert } from '../../../components/ui/Alert';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ApplicationArchiveMeta } from '../../../lib/types';
+import { deleteArchive, fetchArchives } from '../../../lib/data-source';
+import { ARCHIVE_LIMITS } from '../../../lib/utils/archive';
+
+export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
+  const [archives, setArchives] = useState<ApplicationArchiveMeta[]>([]);
+  const [isLoading, setIsLoading] = useState(!isLocal);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ApplicationArchiveMeta | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLocal) return;
+
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+
+    fetchArchives({ id: 'auth' } as User)
+      .then((data) => {
+        if (active) setArchives(data);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load archives');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isLocal]);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    setDeletingId(target.id);
+    setError(null);
+
+    try {
+      await deleteArchive({ id: 'auth' } as User, target.id);
+      setArchives((prev) => prev.filter((item) => item.id !== target.id));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete archive');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
+      <Link
+        href="/dashboard"
+        className="btn-secondary rounded-ledger min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-2 mb-4"
+        aria-label="Back"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+      </Link>
+
+      <PageHeader eyebrow="05 / ARCHIVES" title="Archives" />
+
+      {isLocal ? (
+        <Alert tone="default">
+          Archives need an account for now. Local Mode support is coming.{' '}
+          <Link href="/login" className="link-ink font-medium">
+            Log in
+          </Link>
+        </Alert>
+      ) : (
+        <div className="space-y-4">
+          <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
+            {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives
+          </div>
+
+          {error && (
+            <p role="status" className="text-sm text-red-700 dark:text-red-400">
+              {error}
+            </p>
+          )}
+
+          <Panel className="overflow-hidden">
+            {isLoading ? (
+              <div className="p-6 text-sm text-muted-ink">Loading archives...</div>
+            ) : archives.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted-ink">
+                No archives yet. Create one from the dashboard.{' '}
+                <Link href="/dashboard" className="link-ink font-medium">
+                  Go to dashboard
+                </Link>
+              </div>
+            ) : (
+              <ul className="divide-y divide-hairline">
+                {archives.map((archive) => {
+                  const formattedDate = new Date(archive.created_at).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  });
+
+                  return (
+                    <li
+                      key={archive.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-row-hover transition-colors"
+                    >
+                      <Link
+                        href={`/archives/${archive.id}`}
+                        className="min-w-0 flex-1 focus-ink rounded-ledger"
+                      >
+                        <div className="font-display text-lg text-ink truncate">
+                          {archive.name}
+                        </div>
+                        <div className="text-xs font-label uppercase tracking-wider text-muted-ink mt-0.5">
+                          {archive.item_count} applications &middot; {formattedDate}
+                        </div>
+                      </Link>
+
+                      <button
+                        type="button"
+                        disabled={deletingId === archive.id}
+                        onClick={() => setPendingDelete(archive)}
+                        className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        {deletingId === archive.id ? 'Deleting...' : 'Delete'}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+
+          <ConfirmDialog
+            open={pendingDelete !== null}
+            eyebrow="Delete archive"
+            message={
+              pendingDelete
+                ? `Are you sure you want to permanently delete "${pendingDelete.name}"? This action cannot be undone.`
+                : ''
+            }
+            confirmLabel="Delete archive"
+            destructive
+            onConfirm={handleConfirmDelete}
+            onCancel={() => setPendingDelete(null)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
