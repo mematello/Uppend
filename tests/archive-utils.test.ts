@@ -1,0 +1,186 @@
+import { describe, it, expect } from 'vitest';
+import { ARCHIVE_FIELDS } from '../lib/types';
+import {
+  ARCHIVE_LIMITS,
+  normalizeArchiveName,
+  buildArchiveSnapshot,
+  archiveCreateSchema,
+  archiveImportSchema,
+} from '../lib/utils/archive';
+
+const EXPECTED_ARCHIVE_FIELDS = [
+  'id',
+  'company_name',
+  'role',
+  'tech_stack',
+  'salary_range',
+  'currency',
+  'location',
+  'source',
+  'recruiter_name',
+  'contact_info',
+  'notes',
+  'date_applied',
+  'status',
+  'job_link',
+  'priority',
+  'resume_version',
+  'cover_letter_sent',
+  'role_fit',
+  'culture_fit',
+  'rejection_reason',
+  'next_action',
+  'next_action_date',
+  'interview_stage',
+  'interview_notes',
+  'created_at',
+  'updated_at',
+] as const;
+
+const EXCLUDED_FIELDS = [
+  'user_id',
+  'raw_jd',
+  'extraction_confidence',
+  'reminder_enabled',
+  'next_action_reminder_sent',
+] as const;
+
+describe('ARCHIVE_FIELDS allowlist', () => {
+  it('matches the exact pinned field list', () => {
+    expect([...ARCHIVE_FIELDS]).toEqual([...EXPECTED_ARCHIVE_FIELDS]);
+  });
+
+  it('excludes sensitive and internal fields', () => {
+    const fieldSet = new Set<string>(ARCHIVE_FIELDS);
+    for (const excluded of EXCLUDED_FIELDS) {
+      expect(fieldSet.has(excluded)).toBe(false);
+    }
+  });
+});
+
+describe('buildArchiveSnapshot', () => {
+  it('keeps only ARCHIVE_FIELDS and strips user_id, raw_jd, extraction_confidence, and unknown keys', () => {
+    const input = [
+      {
+        id: 'app-1',
+        user_id: 'user-secret',
+        company_name: 'Acme',
+        role: 'Engineer',
+        tech_stack: ['TypeScript'],
+        salary_range: '100k',
+        currency: 'USD',
+        location: 'Remote',
+        source: 'LinkedIn',
+        recruiter_name: 'Jane',
+        contact_info: 'jane@acme.com',
+        notes: 'Good fit',
+        date_applied: '2026-01-10',
+        status: 'applied',
+        job_link: 'https://acme.com/jobs/1',
+        priority: 'high',
+        resume_version: 'v1',
+        cover_letter_sent: true,
+        role_fit: 5,
+        culture_fit: 4,
+        rejection_reason: null,
+        next_action: 'Follow up',
+        next_action_date: '2026-01-17',
+        interview_stage: null,
+        interview_notes: null,
+        created_at: '2026-01-10T00:00:00Z',
+        updated_at: '2026-01-10T00:00:00Z',
+        raw_jd: 'Very long raw job description',
+        extraction_confidence: { company_name: 'high' },
+        reminder_enabled: true,
+        next_action_reminder_sent: false,
+        unknown_extra_key: 'should-be-dropped',
+      },
+    ];
+
+    const result = buildArchiveSnapshot(input);
+    expect(result).toHaveLength(1);
+    expect(Object.keys(result[0]).sort()).toEqual([...EXPECTED_ARCHIVE_FIELDS].sort());
+    expect(result[0]).not.toHaveProperty('user_id');
+    expect(result[0]).not.toHaveProperty('raw_jd');
+    expect(result[0]).not.toHaveProperty('extraction_confidence');
+    expect(result[0]).not.toHaveProperty('reminder_enabled');
+    expect(result[0]).not.toHaveProperty('next_action_reminder_sent');
+    expect(result[0]).not.toHaveProperty('unknown_extra_key');
+  });
+});
+
+describe('normalizeArchiveName', () => {
+  it('returns null for empty or whitespace-only strings', () => {
+    expect(normalizeArchiveName('')).toBeNull();
+    expect(normalizeArchiveName('   \t\n  ')).toBeNull();
+  });
+
+  it('strips control characters and collapses whitespace', () => {
+    expect(normalizeArchiveName('  Q4\x00  2026 \x1F  Batch\x7F  ')).toBe('Q4 2026 Batch');
+  });
+
+  it('accepts 60 characters and rejects 61 characters', () => {
+    const exact60 = 'a'.repeat(ARCHIVE_LIMITS.NAME_MAX);
+    const over61 = 'a'.repeat(ARCHIVE_LIMITS.NAME_MAX + 1);
+    expect(normalizeArchiveName(exact60)).toBe(exact60);
+    expect(normalizeArchiveName(over61)).toBeNull();
+  });
+
+  it('handles unicode characters properly', () => {
+    const unicodeName = '  2026 — Café Applications 🚀  ';
+    expect(normalizeArchiveName(unicodeName)).toBe('2026 — Café Applications 🚀');
+    const sixtyEmojis = '🚀'.repeat(60);
+    const sixtyOneEmojis = '🚀'.repeat(61);
+    expect(normalizeArchiveName(sixtyEmojis)).toBe(sixtyEmojis);
+    expect(normalizeArchiveName(sixtyOneEmojis)).toBeNull();
+  });
+});
+
+describe('archiveCreateSchema', () => {
+  const validUuid = '123e4567-e89b-12d3-a456-426614174000';
+
+  it('accepts valid name without ids or with valid uuid array', () => {
+    expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch' }).success).toBe(true);
+    expect(archiveCreateSchema.safeParse({ name: 'Q4 Batch', ids: [validUuid] }).success).toBe(true);
+  });
+
+  it('rejects non-string name, invalid uuid, or > 1000 ids', () => {
+    expect(archiveCreateSchema.safeParse({ name: 123 }).success).toBe(false);
+    expect(archiveCreateSchema.safeParse({ name: 'Q4', ids: ['not-a-uuid'] }).success).toBe(false);
+    const tooManyIds = Array.from({ length: 1001 }, () => validUuid);
+    expect(archiveCreateSchema.safeParse({ name: 'Q4', ids: tooManyIds }).success).toBe(false);
+  });
+});
+
+describe('archiveImportSchema', () => {
+  it('accepts valid import payload with or without created_at', () => {
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'Local Archive',
+        items: [{ id: 'local_1', company_name: 'Acme' }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'Local Archive',
+        created_at: '2026-12-01T10:00:00.000Z',
+        items: [{ id: 'local_1', company_name: 'Acme' }],
+      }).success
+    ).toBe(true);
+  });
+
+  it('rejects empty items, > 1000 items, non-object items, and invalid created_at', () => {
+    expect(archiveImportSchema.safeParse({ name: 'A', items: [] }).success).toBe(false);
+    const tooManyItems = Array.from({ length: 1001 }, (_, i) => ({ id: `id-${i}` }));
+    expect(archiveImportSchema.safeParse({ name: 'A', items: tooManyItems }).success).toBe(false);
+    expect(archiveImportSchema.safeParse({ name: 'A', items: ['not-object'] }).success).toBe(false);
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'A',
+        created_at: 'not-a-date',
+        items: [{ id: '1' }],
+      }).success
+    ).toBe(false);
+  });
+});

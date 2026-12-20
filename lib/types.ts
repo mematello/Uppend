@@ -50,6 +50,49 @@ export interface Application {
 export const DASHBOARD_COLUMNS = ['id','company_name','role','status','date_applied','role_fit','culture_fit','priority','job_link','created_at'] as const satisfies readonly (keyof Application)[];
 export type DashboardApplication = Pick<Application, typeof DASHBOARD_COLUMNS[number]>;
 
+export const ARCHIVE_FIELDS = [
+  'id',
+  'company_name',
+  'role',
+  'tech_stack',
+  'salary_range',
+  'currency',
+  'location',
+  'source',
+  'recruiter_name',
+  'contact_info',
+  'notes',
+  'date_applied',
+  'status',
+  'job_link',
+  'priority',
+  'resume_version',
+  'cover_letter_sent',
+  'role_fit',
+  'culture_fit',
+  'rejection_reason',
+  'next_action',
+  'next_action_date',
+  'interview_stage',
+  'interview_notes',
+  'created_at',
+  'updated_at',
+] as const satisfies readonly (keyof Application)[];
+
+export type ArchivedApplication = Pick<Application, typeof ARCHIVE_FIELDS[number]>;
+
+export interface ApplicationArchiveMeta {
+  id: string;
+  name: string;
+  item_count: number;
+  created_at: string;
+}
+
+export interface ApplicationArchive extends ApplicationArchiveMeta {
+  items: ArchivedApplication[];
+  schema_version: number;
+}
+
 export interface Resume {
   id: string;
   user_id: string;
