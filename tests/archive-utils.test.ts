@@ -116,7 +116,16 @@ describe('normalizeArchiveName', () => {
   });
 
   it('strips control characters and collapses whitespace', () => {
-    expect(normalizeArchiveName('  Q4\x00  2026 \x1F  Batch\x7F  ')).toBe('Q4 2026 Batch');
+    expect(normalizeArchiveName('  Q4\x00  2026\x1F  Batch\x7F  ')).toBe('Q4 2026 Batch');
+  });
+
+  it('collapses tab or newline between words to a single space', () => {
+    expect(normalizeArchiveName('Q4\t\nBatch')).toBe('Q4 Batch');
+  });
+
+  it('removes zero-width space and right-to-left override characters', () => {
+    expect(normalizeArchiveName('Q4\u200BBatch')).toBe('Q4Batch');
+    expect(normalizeArchiveName('Q4\u202EBatch')).toBe('Q4Batch');
   });
 
   it('accepts 60 characters and rejects 61 characters', () => {
@@ -153,11 +162,17 @@ describe('archiveCreateSchema', () => {
 });
 
 describe('archiveImportSchema', () => {
+  const validItem = {
+    id: 'local_1',
+    company_name: 'Acme',
+    role: 'Engineer',
+  };
+
   it('accepts valid import payload with or without created_at', () => {
     expect(
       archiveImportSchema.safeParse({
         name: 'Local Archive',
-        items: [{ id: 'local_1', company_name: 'Acme' }],
+        items: [validItem],
       }).success
     ).toBe(true);
 
@@ -165,21 +180,68 @@ describe('archiveImportSchema', () => {
       archiveImportSchema.safeParse({
         name: 'Local Archive',
         created_at: '2026-12-01T10:00:00.000Z',
-        items: [{ id: 'local_1', company_name: 'Acme' }],
+        items: [validItem],
       }).success
     ).toBe(true);
   });
 
+  it('strips unknown keys from parsed items', () => {
+    const parsed = archiveImportSchema.safeParse({
+      name: 'Local Archive',
+      items: [
+        {
+          ...validItem,
+          user_id: 'secret-user',
+          raw_jd: 'raw text',
+          extra_unknown: 123,
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.items[0]).toEqual(validItem);
+      expect(parsed.data.items[0]).not.toHaveProperty('user_id');
+      expect(parsed.data.items[0]).not.toHaveProperty('raw_jd');
+      expect(parsed.data.items[0]).not.toHaveProperty('extra_unknown');
+    }
+  });
+
+  it('rejects wrong field types, missing company_name, and oversize strings', () => {
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'A',
+        items: [{ ...validItem, role_fit: 'five' }],
+      }).success
+    ).toBe(false);
+
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'A',
+        items: [{ id: 'local_1', role: 'Engineer' }],
+      }).success
+    ).toBe(false);
+
+    expect(
+      archiveImportSchema.safeParse({
+        name: 'A',
+        items: [{ ...validItem, company_name: 'a'.repeat(501) }],
+      }).success
+    ).toBe(false);
+  });
+
   it('rejects empty items, > 1000 items, non-object items, and invalid created_at', () => {
     expect(archiveImportSchema.safeParse({ name: 'A', items: [] }).success).toBe(false);
-    const tooManyItems = Array.from({ length: 1001 }, (_, i) => ({ id: `id-${i}` }));
+    const tooManyItems = Array.from({ length: 1001 }, (_, i) => ({
+      ...validItem,
+      id: `id-${i}`,
+    }));
     expect(archiveImportSchema.safeParse({ name: 'A', items: tooManyItems }).success).toBe(false);
     expect(archiveImportSchema.safeParse({ name: 'A', items: ['not-object'] }).success).toBe(false);
     expect(
       archiveImportSchema.safeParse({
         name: 'A',
         created_at: 'not-a-date',
-        items: [{ id: '1' }],
+        items: [validItem],
       }).success
     ).toBe(false);
   });

@@ -130,7 +130,7 @@ describe('Archives API Routes', () => {
       const res = await importArchive(
         makeJsonRequest('http://localhost/api/archives/import', {
           name: 'A',
-          items: [{ id: '1' }],
+          items: [{ id: '1', company_name: 'Acme', role: 'Engineer' }],
         })
       );
       expect(res.status).toBe(401);
@@ -244,13 +244,13 @@ describe('Archives API Routes', () => {
       const res = await importArchive(
         makeJsonRequest('http://localhost/api/archives/import', {
           name: 'Local Archive',
-          items: [{ id: 'local_1' }],
+          items: [{ id: 'local_1', company_name: 'Acme', role: 'Engineer' }],
         })
       );
       expect(res.status).toBe(400);
       expect(mockRpc).toHaveBeenCalledWith('import_application_archive', {
         p_name: 'Local Archive',
-        p_items: [{ id: 'local_1' }],
+        p_items: [{ id: 'local_1', company_name: 'Acme', role: 'Engineer' }],
         p_created_at: null,
       });
     });

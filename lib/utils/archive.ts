@@ -9,14 +9,15 @@ export const ARCHIVE_LIMITS = {
 } as const;
 
 /**
- * Normalizes a user-supplied archive name by stripping control characters,
- * collapsing internal whitespace runs to a single space, and trimming.
+ * Normalizes a user-supplied archive name by collapsing whitespace runs to a single space,
+ * stripping control characters and zero-width/bidi characters, and trimming.
  * Returns null if the result is empty or exceeds NAME_MAX characters.
  */
 export function normalizeArchiveName(input: string): string | null {
   const normalized = input
-    .replace(/[\x00-\x1F\x7F]/g, '')
     .replace(/\s+/g, ' ')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '')
     .trim();
 
   if (normalized.length === 0) return null;
@@ -47,11 +48,50 @@ export const archiveCreateSchema = z.object({
   ids: z.array(z.string().uuid()).max(ARCHIVE_LIMITS.MAX_ITEMS).optional(),
 });
 
+const nullableOptString500 = z.string().max(500).nullable().optional();
+const nullableOptString64 = z.string().max(64).nullable().optional();
+const nullableOptString20000 = z.string().max(20000).nullable().optional();
+
+const archiveImportItemSchema = z.object({
+  id: z.string().max(100),
+  company_name: z
+    .string()
+    .max(500)
+    .refine((s) => s.trim().length > 0),
+  role: z
+    .string()
+    .max(500)
+    .refine((s) => s.trim().length > 0),
+  tech_stack: z.array(z.string().max(200)).max(100).optional(),
+  salary_range: nullableOptString500,
+  currency: nullableOptString500,
+  location: nullableOptString500,
+  source: nullableOptString500,
+  recruiter_name: nullableOptString500,
+  contact_info: nullableOptString500,
+  rejection_reason: nullableOptString500,
+  next_action: nullableOptString500,
+  interview_stage: nullableOptString500,
+  resume_version: nullableOptString500,
+  priority: nullableOptString500,
+  status: nullableOptString500,
+  notes: nullableOptString20000,
+  interview_notes: nullableOptString20000,
+  date_applied: nullableOptString64,
+  next_action_date: nullableOptString64,
+  created_at: nullableOptString64,
+  updated_at: nullableOptString64,
+  job_link: z.string().max(2000).nullable().optional(),
+  cover_letter_sent: z.boolean().optional(),
+  role_fit: z.number().nullable().optional(),
+  culture_fit: z.number().nullable().optional(),
+});
+
 export const archiveImportSchema = z.object({
   name: z.string(),
   created_at: z.string().datetime({ offset: true }).optional(),
   items: z
-    .array(z.record(z.string(), z.unknown()))
+    .array(archiveImportItemSchema)
     .min(1)
     .max(ARCHIVE_LIMITS.MAX_ITEMS),
 });
