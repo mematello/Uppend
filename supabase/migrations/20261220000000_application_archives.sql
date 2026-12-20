@@ -1,5 +1,7 @@
 -- Migration: Application archiving and snapshotting (Issue #43)
 -- Note: Do NOT execute directly from agent tooling; the owner applies this manually in the Supabase SQL editor.
+-- Excluded fields: user_id, raw_jd, extraction_confidence, reminder_enabled, next_action_reminder_sent.
+-- Both snapshot key lists (create_application_archive and import_application_archive) must equal ARCHIVE_FIELDS in lib/types.ts.
 
 begin;
 
@@ -59,9 +61,14 @@ begin
 
   v_name := trim(
     regexp_replace(
-      regexp_replace(coalesce(p_name, ''), E'[\\x00-\\x1F\\x7F]', '', 'g'),
-      '\s+',
-      ' ',
+      regexp_replace(
+        regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'),
+        '[[:cntrl:]]',
+        '',
+        'g'
+      ),
+      '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
+      '',
       'g'
     )
   );
@@ -178,9 +185,14 @@ begin
 
   v_name := trim(
     regexp_replace(
-      regexp_replace(coalesce(p_name, ''), E'[\\x00-\\x1F\\x7F]', '', 'g'),
-      '\s+',
-      ' ',
+      regexp_replace(
+        regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'),
+        '[[:cntrl:]]',
+        '',
+        'g'
+      ),
+      '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
+      '',
       'g'
     )
   );
@@ -202,6 +214,10 @@ begin
     select 1
     from jsonb_array_elements(p_items) as elem
     where jsonb_typeof(elem) <> 'object'
+       or jsonb_typeof(elem->'company_name') <> 'string'
+       or jsonb_typeof(elem->'role') <> 'string'
+       or char_length(trim(elem->>'company_name')) = 0
+       or char_length(trim(elem->>'role')) = 0
   ) then
     raise exception 'invalid_items';
   end if;
