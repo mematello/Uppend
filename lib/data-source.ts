@@ -1,5 +1,5 @@
 import { User } from '@supabase/supabase-js';
-import { Application } from './types';
+import { Application, ApplicationArchive, ApplicationArchiveMeta } from './types';
 import * as localApp from './local/applications';
 import { createClient } from './supabase/client';
 
@@ -108,4 +108,55 @@ export async function fetchApplicationById(user: User | null, id: string): Promi
     const localData = await localApp.getApplicationById(id);
     return localData as Application | null;
   }
+}
+
+const ARCHIVE_AUTH_ERROR = 'Archives need an account for now. Local Mode support is coming.';
+
+function requireArchiveUser(user: User | null): User {
+  if (!user) {
+    throw new Error(ARCHIVE_AUTH_ERROR);
+  }
+  return user;
+}
+
+export async function fetchArchives(user: User | null): Promise<ApplicationArchiveMeta[]> {
+  requireArchiveUser(user);
+  const res = await fetch('/api/archives');
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch archives');
+  return (result.data ?? []) as ApplicationArchiveMeta[];
+}
+
+export async function fetchArchiveById(user: User | null, id: string): Promise<ApplicationArchive | null> {
+  requireArchiveUser(user);
+  const res = await fetch(`/api/archives/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to fetch archive');
+  return result.data as ApplicationArchive;
+}
+
+export async function createArchive(
+  user: User | null,
+  name: string,
+  ids: string[] | null
+): Promise<ApplicationArchiveMeta> {
+  requireArchiveUser(user);
+  const res = await fetch('/api/archives', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, ...(ids !== null ? { ids } : {}) }),
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to create archive');
+  return result.data as ApplicationArchiveMeta;
+}
+
+export async function deleteArchive(user: User | null, id: string): Promise<void> {
+  requireArchiveUser(user);
+  const res = await fetch(`/api/archives/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Failed to delete archive');
 }
