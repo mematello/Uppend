@@ -81,21 +81,27 @@ export function statusCounts(apps: readonly { status: string }[]): Record<string
 }
 
 /**
- * Returns a new Set with all applications of `status` toggled off if all are currently
- * selected, or toggled on otherwise.
+ * If all applications are selected, narrows selection to only `status`.
+ * Otherwise toggles all applications of `status` off if all are selected, or on if not.
+ * Never mutates the input set.
  */
 export function selectionAfterStatusToggle(
   selected: ReadonlySet<string>,
   apps: readonly { id: string; status: string }[],
   status: string
 ): Set<string> {
-  const next = new Set(selected);
   const matchingIds = apps.filter((app) => app.status === status).map((app) => app.id);
-  if (matchingIds.length === 0) return next;
+  if (matchingIds.length === 0) return new Set(selected);
 
-  const allSelected = matchingIds.every((id) => next.has(id));
+  const allAppsSelected = apps.length > 0 && apps.every((app) => selected.has(app.id));
+  if (allAppsSelected) {
+    return new Set(matchingIds);
+  }
+
+  const next = new Set(selected);
+  const allStatusSelected = matchingIds.every((id) => next.has(id));
   for (const id of matchingIds) {
-    if (allSelected) {
+    if (allStatusSelected) {
       next.delete(id);
     } else {
       next.add(id);

@@ -317,18 +317,45 @@ describe('selectionAfterStatusToggle', () => {
     { id: '1', status: 'applied' },
     { id: '2', status: 'applied' },
     { id: '3', status: 'rejected' },
+    { id: '4', status: 'offer' },
   ];
 
-  it('selects all matching status when none or some are selected', () => {
-    const fromNone = selectionAfterStatusToggle(new Set(['3']), apps, 'applied');
-    expect([...fromNone].sort()).toEqual(['1', '2', '3']);
+  it('narrows to only status X when all are selected, adds Y, then toggles X off to leave only Y', () => {
+    const all = new Set(['1', '2', '3', '4']);
+    const onlyApplied = selectionAfterStatusToggle(all, apps, 'applied');
+    expect([...onlyApplied].sort()).toEqual(['1', '2']);
 
-    const fromPartial = selectionAfterStatusToggle(new Set(['1']), apps, 'applied');
-    expect([...fromPartial].sort()).toEqual(['1', '2']);
+    const plusRejected = selectionAfterStatusToggle(onlyApplied, apps, 'rejected');
+    expect([...plusRejected].sort()).toEqual(['1', '2', '3']);
+
+    const onlyRejected = selectionAfterStatusToggle(plusRejected, apps, 'applied');
+    expect([...onlyRejected]).toEqual(['3']);
   });
 
-  it('deselects all matching status when all of that status are selected', () => {
-    const fromAll = selectionAfterStatusToggle(new Set(['1', '2', '3']), apps, 'applied');
-    expect([...fromAll]).toEqual(['3']);
+  it('adds matching status from none and handles a single-status list where X is all', () => {
+    const fromNone = selectionAfterStatusToggle(new Set(), apps, 'rejected');
+    expect([...fromNone]).toEqual(['3']);
+
+    const singleStatusApps = [
+      { id: '1', status: 'applied' },
+      { id: '2', status: 'applied' },
+    ];
+    const singleResult = selectionAfterStatusToggle(
+      new Set(['1', '2']),
+      singleStatusApps,
+      'applied'
+    );
+    expect([...singleResult].sort()).toEqual(['1', '2']);
+  });
+
+  it('does not mutate the input set', () => {
+    const input = new Set(['1', '2', '3', '4']);
+    const snapshot = [...input];
+    selectionAfterStatusToggle(input, apps, 'applied');
+    expect([...input]).toEqual(snapshot);
+
+    const partial = new Set(['1']);
+    selectionAfterStatusToggle(partial, apps, 'applied');
+    expect([...partial]).toEqual(['1']);
   });
 });

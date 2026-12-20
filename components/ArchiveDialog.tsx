@@ -79,6 +79,7 @@ export function ArchiveDialog({
   }, [open, onClose]);
 
   const counts = useMemo(() => statusCounts(apps), [apps]);
+  const allSelected = apps.length > 0 && apps.every((app) => selectedIds.has(app.id));
 
   const selectionState = archiveSelectionState(selectedIds.size, name);
 
@@ -197,8 +198,9 @@ export function ArchiveDialog({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            aria-pressed={allSelected}
             onClick={handleSelectAll}
-            className="btn-secondary min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap"
+            className={`${allSelected ? 'btn-primary' : 'btn-secondary'} min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider whitespace-nowrap`}
           >
             All ({apps.length})
           </button>
@@ -213,7 +215,9 @@ export function ArchiveDialog({
             const count = counts[status] ?? 0;
             const statusApps = apps.filter((app) => app.status === status);
             const active =
-              statusApps.length > 0 && statusApps.every((app) => selectedIds.has(app.id));
+              !allSelected &&
+              statusApps.length > 0 &&
+              statusApps.every((app) => selectedIds.has(app.id));
 
             return (
               <button
@@ -228,6 +232,10 @@ export function ArchiveDialog({
             );
           })}
         </div>
+
+        <p className="text-xs text-muted-ink">
+          Tap a status to archive only those applications. Tap more statuses to add them.
+        </p>
 
         <div className="max-h-64 overflow-y-auto border border-hairline rounded-ledger divide-y divide-hairline bg-paper">
           {apps.length === 0 ? (
