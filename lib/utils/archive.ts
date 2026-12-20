@@ -55,3 +55,27 @@ export const archiveImportSchema = z.object({
     .min(1)
     .max(ARCHIVE_LIMITS.MAX_ITEMS),
 });
+
+const RPC_ERROR_MAP: Record<string, { status: number; error: string }> = {
+  not_authenticated: { status: 401, error: 'Unauthorized' },
+  invalid_name: { status: 400, error: 'Invalid archive name' },
+  invalid_items: { status: 400, error: 'Invalid archive items' },
+  empty_archive: { status: 400, error: 'No applications found to archive' },
+  archive_limit: { status: 409, error: 'Archive limit reached (max 20)' },
+  item_limit: { status: 413, error: 'Too many items in archive (max 1000)' },
+  archive_too_large: { status: 413, error: 'Archive exceeds 2 MB size limit' },
+};
+
+/**
+ * Maps known PostgreSQL RPC exception messages to HTTP status codes and safe client messages.
+ */
+export function mapArchiveRpcError(message?: string | null): { status: number; error: string } {
+  if (message) {
+    for (const [code, mapped] of Object.entries(RPC_ERROR_MAP)) {
+      if (message.includes(code)) {
+        return mapped;
+      }
+    }
+  }
+  return { status: 500, error: 'Internal server error' };
+}
