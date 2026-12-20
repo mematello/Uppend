@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ExternalLink, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../../components/ui/PageHeader';
 import { Panel } from '../../../../components/ui/Panel';
 import { Chip } from '../../../../components/ui/Chip';
@@ -21,7 +21,7 @@ const PRIORITY_BADGE: Record<string, string> = {
   low: 'border border-hairline text-muted-ink',
 };
 
-function asText(value: unknown, fallback = '—'): string {
+function asText(value: unknown, fallback = '\u2014'): string {
   const s = String(value ?? '').trim();
   return s.length > 0 ? s : fallback;
 }
@@ -251,7 +251,7 @@ export default function ArchiveDetailClient({
                 Priority
               </th>
               <th className="px-4 py-3 font-label uppercase text-xs tracking-wider text-muted-ink whitespace-nowrap border-b border-hairline text-right">
-                Details
+                <span className="sr-only">Details</span>
               </th>
             </tr>
           </thead>
@@ -282,7 +282,7 @@ export default function ArchiveDetailClient({
 
               return (
                 <React.Fragment key={rowKey}>
-                  <tr className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 md:table-row p-4 md:p-0 border-b md:border-b-0 border-hairline last:border-0 hover:bg-row-hover transition-colors duration-150">
+                  <tr className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 md:table-row p-4 md:p-0 border-b md:border-b-0 border-hairline last:border-0 hover:bg-row-hover transition-colors duration-150 group">
                     <td className="col-span-2 col-start-1 row-start-1 font-display text-lg leading-tight text-ink md:font-sans md:text-sm md:font-medium md:p-4 md:table-cell">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="min-w-0 md:max-w-[12rem] md:truncate" title={company}>
@@ -330,22 +330,28 @@ export default function ArchiveDetailClient({
                           {priorityKey.toUpperCase()}
                         </span>
                       ) : (
-                        <span className="hidden md:inline text-muted-ink">—</span>
+                        <span className="hidden md:inline text-muted-ink">&mdash;</span>
                       )}
                     </td>
                     <td className="col-span-3 row-start-4 md:p-4 md:table-cell md:text-right">
                       <button
                         type="button"
+                        aria-label={isExpanded ? 'Hide details' : 'Show details'}
                         aria-expanded={isExpanded}
-                        onClick={() => toggleExpand(rowKey)}
-                        className="btn-secondary min-h-[44px] px-3 rounded-ledger text-xs font-label uppercase tracking-wider inline-flex items-center gap-1.5"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(rowKey);
+                        }}
+                        className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-ledger text-muted-ink hover:text-ink transition-opacity focus-ink ${
+                          isExpanded
+                            ? 'opacity-100'
+                            : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'
+                        }`}
                       >
-                        {isExpanded ? 'Hide' : 'Details'}
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                        )}
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
                       </button>
                     </td>
                   </tr>
@@ -364,7 +370,7 @@ export default function ArchiveDetailClient({
                             <dt className="font-label text-xs uppercase tracking-wider text-muted-ink">
                               Salary &amp; Currency
                             </dt>
-                            <dd className="text-ink mt-0.5">{salaryText || '—'}</dd>
+                            <dd className="text-ink mt-0.5">{salaryText || '\u2014'}</dd>
                           </div>
                           <div>
                             <dt className="font-label text-xs uppercase tracking-wider text-muted-ink">
@@ -389,7 +395,7 @@ export default function ArchiveDetailClient({
                               Tech Stack
                             </dt>
                             <dd className="text-ink mt-0.5">
-                              {techStack.length > 0 ? techStack.join(', ') : '—'}
+                              {techStack.length > 0 ? techStack.join(', ') : '\u2014'}
                             </dd>
                           </div>
                           <div>
@@ -408,7 +414,7 @@ export default function ArchiveDetailClient({
                                   <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 </a>
                               ) : (
-                                '—'
+                                '\u2014'
                               )}
                             </dd>
                           </div>
@@ -450,7 +456,7 @@ export default function ArchiveDetailClient({
                               Notes
                             </dt>
                             <dd className="text-ink mt-0.5 whitespace-pre-wrap">
-                              {notesText.trim().length > 0 ? notesText : '—'}
+                              {notesText.trim().length > 0 ? notesText : '\u2014'}
                             </dd>
                           </div>
                           <div className="sm:col-span-2 lg:col-span-3">
@@ -458,7 +464,7 @@ export default function ArchiveDetailClient({
                               Interview Notes
                             </dt>
                             <dd className="text-ink mt-0.5 whitespace-pre-wrap">
-                              {interviewNotesText.trim().length > 0 ? interviewNotesText : '—'}
+                              {interviewNotesText.trim().length > 0 ? interviewNotesText : '\u2014'}
                             </dd>
                           </div>
                         </dl>

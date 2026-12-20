@@ -70,7 +70,7 @@ export default function ArchivesClient({ isLocal }: { isLocal: boolean }) {
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
       </Link>
 
-      <PageHeader eyebrow="05 / ARCHIVES" title="Archives" />
+      <PageHeader eyebrow="05 / ARCHIVES" title="Past applications" />
 
       {isLocal ? (
         <Alert tone="default">
