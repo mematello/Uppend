@@ -73,7 +73,11 @@ export default function ArchiveDetailClient({
   const [statusFilter, setStatusFilter] = useState('All');
   const [sortField, setSortField] = useState<ArchiveSortField | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
+  const [activeTab, setActiveTab] = useState<'applications' | 'insights'>('applications');
   const isRestoringRef = useRef(false);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const applicationsTabRef = useRef<HTMLButtonElement | null>(null);
+  const insightsTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (isLocal) return;
@@ -270,6 +274,40 @@ export default function ArchiveDetailClient({
     }
   };
 
+  const handleActivateStatus = () => {
+    setActiveTab('applications');
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth';
+      toolbarRef.current?.scrollIntoView({ block: 'start', behavior });
+    });
+  };
+
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    current: 'applications' | 'insights'
+  ) => {
+    let next: 'applications' | 'insights' | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      next = current === 'applications' ? 'insights' : 'applications';
+    } else if (e.key === 'Home') {
+      next = 'applications';
+    } else if (e.key === 'End') {
+      next = 'insights';
+    }
+    if (next) {
+      e.preventDefault();
+      setActiveTab(next);
+      if (next === 'applications') {
+        applicationsTabRef.current?.focus();
+      } else {
+        insightsTabRef.current?.focus();
+      }
+    }
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
       <Link
@@ -331,8 +369,59 @@ export default function ArchiveDetailClient({
         items={keyedItems}
         activeStatus={statusFilter}
         onSelectStatus={setStatusFilter}
+        onActivate={handleActivateStatus}
       />
 
+      <div
+        role="tablist"
+        aria-label="Archive views"
+        className="flex items-center gap-2 border-b border-hairline mb-4"
+      >
+        <button
+          ref={applicationsTabRef}
+          id="archive-tab-applications"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'applications'}
+          aria-controls="archive-panel-applications"
+          tabIndex={activeTab === 'applications' ? 0 : -1}
+          onClick={() => setActiveTab('applications')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'applications')}
+          className={`min-h-[44px] px-4 py-2 font-label text-xs uppercase tracking-wider border-b-2 -mb-px transition-colors focus-ink ${
+            activeTab === 'applications'
+              ? 'border-ink text-ink'
+              : 'border-transparent text-muted-ink hover:text-ink'
+          }`}
+        >
+          Applications
+        </button>
+        <button
+          ref={insightsTabRef}
+          id="archive-tab-insights"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'insights'}
+          aria-controls="archive-panel-insights"
+          tabIndex={activeTab === 'insights' ? 0 : -1}
+          onClick={() => setActiveTab('insights')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'insights')}
+          className={`min-h-[44px] px-4 py-2 font-label text-xs uppercase tracking-wider border-b-2 -mb-px transition-colors focus-ink ${
+            activeTab === 'insights'
+              ? 'border-ink text-ink'
+              : 'border-transparent text-muted-ink hover:text-ink'
+          }`}
+        >
+          Insights
+        </button>
+      </div>
+
+      {activeTab === 'applications' ? (
+        <div
+          id="archive-panel-applications"
+          role="tabpanel"
+          aria-labelledby="archive-tab-applications"
+        >
+      <div ref={toolbarRef}>
       <Panel className="p-4 mb-4">
         <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-1">
@@ -364,10 +453,21 @@ export default function ArchiveDetailClient({
             </div>
           </div>
 
-          <div className="flex items-center justify-between md:justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-between md:justify-end gap-2">
             <span className="font-label text-xs uppercase tracking-wider text-muted-ink">
               Showing {displayedItems.length} of {keyedItems.length}
             </span>
+            {statusFilter !== 'All' && (
+              <button
+                type="button"
+                aria-label="Clear status filter"
+                onClick={() => setStatusFilter('All')}
+                className="min-h-[44px] px-2.5 rounded-ledger border border-hairline bg-paper font-label text-xs uppercase tracking-wider text-ink hover:bg-row-hover focus-ink inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <span>Status: {statusLabel(statusFilter)}</span>
+                <span aria-hidden="true">x</span>
+              </button>
+            )}
             {hasActiveFilter && (
               <button
                 type="button"
@@ -422,6 +522,7 @@ export default function ArchiveDetailClient({
           </button>
         </div>
       </Panel>
+      </div>
 
       {displayedItems.length === 0 ? (
         <Panel className="p-8 text-center mb-8">
@@ -700,6 +801,18 @@ export default function ArchiveDetailClient({
           </tbody>
         </table>
       </Panel>
+      )}
+        </div>
+      ) : (
+        <div
+          id="archive-panel-insights"
+          role="tabpanel"
+          aria-labelledby="archive-tab-insights"
+        >
+          <Panel className="p-5 mb-8">
+            <p className="text-sm text-muted-ink">Insights view</p>
+          </Panel>
+        </div>
       )}
 
       <ConfirmDialog
