@@ -209,7 +209,7 @@ describe('archiveImportSchema', () => {
         {
           ...validItem,
           user_id: 'secret-user',
-          raw_jd: 'raw text',
+          extraction_confidence: { company_name: 'high' },
           extra_unknown: 123,
         },
       ],
@@ -218,7 +218,7 @@ describe('archiveImportSchema', () => {
     if (parsed.success) {
       expect(parsed.data.items[0]).toEqual(validItem);
       expect(parsed.data.items[0]).not.toHaveProperty('user_id');
-      expect(parsed.data.items[0]).not.toHaveProperty('raw_jd');
+      expect(parsed.data.items[0]).not.toHaveProperty('extraction_confidence');
       expect(parsed.data.items[0]).not.toHaveProperty('extra_unknown');
     }
   });
