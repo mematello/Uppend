@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronUp, ChevronDown, Search, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { DashboardApplication } from '../../../lib/types';
+import { ApplicationArchiveMeta, DashboardApplication } from '../../../lib/types';
 import { fetchApplications, updateApplicationStatus } from '../../../lib/data-source';
+import { ArchiveDialog } from '../../../components/ArchiveDialog';
 import { getStreakStatus, getGoalProgress, getWeeklyCount } from '../../../lib/utils/streaks';
 import { formatToLocalDate } from '../../../lib/utils/dates';
 import { averageFit, formatMonthDay, fitValue, compareNullsLast } from '../../../lib/utils/ledger-format';
@@ -40,6 +41,8 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState('');
   const [isHeatmapOpen, setIsHeatmapOpen] = useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [archiveBanner, setArchiveBanner] = useState<ApplicationArchiveMeta | null>(null);
 
   useEffect(() => {
     const savedPageSize = localStorage.getItem('dashboard_page_size');
@@ -417,8 +420,28 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
               </>
             )}
           </div>
+
+          {!isLocal && (
+            <button
+              type="button"
+              disabled={applications.length === 0}
+              onClick={() => setIsArchiveOpen(true)}
+              className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Archive
+            </button>
+          )}
         </div>
       </div>
+
+      {archiveBanner && (
+        <p role="status" className="text-sm text-ink mb-3">
+          Archived {archiveBanner.item_count} applications as {archiveBanner.name}.{' '}
+          <Link href="/archives" className="link-ink font-medium">
+            View archives
+          </Link>
+        </p>
+      )}
 
       {statusError && (
         <p role="status" className="text-sm text-red-700 dark:text-red-400 mb-3">{statusError}</p>
@@ -597,6 +620,13 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
           </div>
         )}
       </Panel>
+
+      <ArchiveDialog
+        open={isArchiveOpen}
+        apps={applications}
+        onClose={() => setIsArchiveOpen(false)}
+        onCreated={(meta) => setArchiveBanner(meta)}
+      />
 
     </div>
   );
