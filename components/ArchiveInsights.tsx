@@ -176,11 +176,11 @@ export function ArchiveInsights({ items }: ArchiveInsightsProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {sources.map((row) => {
+                  {sources.map((row, index) => {
                     const volPct =
                       maxSourceCount > 0 ? (row.count / maxSourceCount) * 100 : 0;
                     return (
-                      <tr key={row.label}>
+                      <tr key={`${index}-${row.label}`}>
                         <td className="py-2 pr-3 min-w-[120px]">
                           <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
                             <span className="text-ink font-medium break-words">
@@ -270,7 +270,7 @@ export function ArchiveInsights({ items }: ArchiveInsightsProps) {
             </div>
             {series.peak && (
               <p className="text-xs text-muted-ink mt-2 break-words">
-                {series.applicationsPerWeek.toFixed(1)} applications per week, peak{' '}
+                {series.applicationsPerWeek.toFixed(1)} applications per week (overall), peak{' '}
                 {formatMonthYear(series.peak.month)} ({series.peak.count})
                 {series.truncated ? '. Showing the latest 60 months.' : ''}
               </p>
