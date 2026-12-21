@@ -1239,3 +1239,40 @@
   - Accepted trade-offs: `/archives/[id]` still performs a client fetch after route mount; Local Mode (`!user`) shows a `"not available yet"` notice in Merge A.
   - Rollback: Revert commit `7fcc725`.
   - Schema change: None.
+
+## [2026-12-21] — Archive Detail Insights & Filtering (`#73`)
+- **Tabs over stacked layout (`Applications` / `Insights`)**:
+  - Context: Adding search, sorting, summary, and insights charts above a long archive table risked pushing the application ledger far down the page, especially on mobile.
+  - Decision: Render `ArchiveSummary` (one-sentence summary, status strip, milestones) above a `role="tablist"` switching between `Applications` (default) and `Insights` (`ArchiveInsights`), keeping only the active panel mounted. Clicking a status strip cell selects that status, switches to `Applications`, and scrolls the toolbar into view.
+  - Reasoning: Keeps the ledger immediately accessible while giving insights a clean, dedicated surface.
+  - Accepted trade-offs: Insights are hidden behind one tab click on load; local UI state is not persisted in the URL.
+  - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.
+- **`"Moved forward"` outcome label & current-status reply counting**:
+  - Context: Archive snapshots store only each application's final/current `status` without stage-history timestamps.
+  - Decision: Group `screening`, `interview`, and `offer` under `"Moved forward"` in `outcomesSplit` (with `noReply + rejected + movedForward === submitted`), count replies (`rejected + movedForward`) strictly from each item's current status, and keep the caveat `"Based on each application's current status; earlier stages are not recorded."` visible under the Outcomes section.
+  - Reasoning: Avoids overclaiming stage transitions that were never recorded in the snapshot.
+  - Accepted trade-offs: Applications that received a reply before being marked `withdrawn` or `ghosted` are not counted as replies.
+  - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.
+- **One-line Application details (`fit` and `cover letter`)**:
+  - Context: Separate small stat tiles for average fit and cover letter split added visual clutter in the insights grid.
+  - Decision: Combine `averageFitSummary` (`Role x.x / Culture x.x (out of 5)`, `"n/a"` when missing) and `coverLetterSplit` (`Sent: n (r replies, p%); not sent: n (r replies, p%)`) into one full-width `"Application details"` section at the bottom of `ArchiveInsights`.
+  - Reasoning: Preserves all numeric metrics while keeping the two-column grid focused on Outcomes, Sources, Activity, and Tech stack.
+  - Accepted trade-offs: Less visual prominence for fit and cover-letter comparisons.
+  - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.
+- **`"Other sources"` bucket label**:
+  - Context: `sourceBreakdown` merges sources ranked after the top 6 into an aggregate row, which previously collided with a real user source named `"Other"`.
+  - Decision: Label the post-top-6 merged bucket `"Other sources"` so a real `"Other"` source keeps its own row.
+  - Reasoning: Prevents silent row merging and ambiguous labels in the Sources table.
+  - Accepted trade-offs: None.
+  - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.
+- **Zero-filled monthly series capped at 60 months**:
+  - Context: Sparse archive dates left gaps invisible in `monthlyActivity`, while unbounded date spans (e.g. malformed or old dates) could generate hundreds of columns.
+  - Decision: Add `monthlySeries` returning zero-filled `YYYY-MM` buckets between earliest and latest valid date (`date_applied` else `created_at`), capped to the latest 60 months (`truncated: true` when exceeded), while keeping `monthlyActivity` unchanged.
+  - Reasoning: Makes inactive months visible as 1px baseline stubs in the column chart without risking unbounded DOM growth.
+  - Accepted trade-offs: Archives spanning more than 5 years show only the latest 60 months in the chart.
+  - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.

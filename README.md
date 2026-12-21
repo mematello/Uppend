@@ -20,6 +20,7 @@ Built to solve a real problem from my own job search: manually re-typing job pos
 *   **Track the pipeline** — every saved application moves through statuses (Draft → Applied → Screening → Interview → Offer / Rejected / Withdrawn) on a dashboard you can search and filter.
     ![Dashboard View](./docs/screenshots/dashboard.png)
 *   **Application archiving & restore** — snapshot applications (losslessly preserving `raw_jd`) into named archives, optionally remove them from the active dashboard, and restore them later with automatic duplicate skipping.
+*   **Archive insights & filtering** — search, filter by status, sort columns, and inspect archive outcomes, milestones, sources, monthly activity, and tech stack on `/archives/[id]`.
 *   **Optional follow-up reminders** — set a "next action date" on any application, and a scheduled job emails you a reminder ahead of it. Leave it blank if you don't need a nudge.
     ![Reminder Notification](./docs/screenshots/reminder_notification.jpg)
 *   **Data Export** — multi-format export (CSV, JSON, XLSX) available in settings for offline analysis.
