@@ -31,11 +31,14 @@ components/
   UnsavedChangesModal.tsx → Portal-based Dialog guard modal for preventing loss of unsaved form edits (Esc/backdrop cancel, autofocused Stay on page)
   ClearLocalDataButton.tsx → Settings trigger for wiping IndexedDB local storage using ConfirmDialog and inline error status
   ArchiveDialog.tsx     → Portal-based Dialog for naming, selecting (status quick-select chips), and creating/removing application archives
+  ArchiveSummary.tsx    → Presentational summary header, equal-cell status strip, and milestones block for /archives/[id]
+  ArchiveInsights.tsx   → Presentational single-Panel insights view (outcomes, sources, monthly activity, tech stack, details) for /archives/[id]
 lib/
   fonts.ts              → Display (Fraunces) and label (JetBrains Mono) Google Fonts loader with CSS variables
   constants.ts          → Application constants and source resolution (resolveExtractedSource)
   utils/
     archive.ts          → Pure client-safe archive limits, name normalization, snapshot builder, selection, and formatting helpers (Zod-free)
+    archive-insights.ts → Pure client-safe archive search, sort, breakdown, milestone, and monthly-series helpers (Zod-free, React-free)
     archive-schemas.ts  → Server-only Zod schemas and RPC error mapping for archive API routes
     safe-url.ts         → URL allowlist helper (http/https only) for untrusted stored links
     status-chip.ts      → Literal STATUS_CHIP class dictionary and statusLabel helper
@@ -107,6 +110,8 @@ scripts/
   - `/api/archives/import` enforces a 4 MB raw-body cap (`4 * 1024 * 1024`) before `JSON.parse` to stay under Vercel's 4.5 MB limit.
   - Zod schemas live exclusively in server-only `lib/utils/archive-schemas.ts` (never imported in `lib/utils/archive.ts`) so client bundles do not pull `zod`.
   - `/archives` fetches metadata on the server (`app/(protected)/archives/page.tsx`) and passes `initialArchives` to `ArchivesClient`; `/archives/[id]` fetches detail on the client and shares `ArchiveDetailSkeleton.tsx` with `loading.tsx`; `middleware.ts` allowlists `/archives` and `/archives/[id]` in `isPublicRoute` so Local Mode renders a clear "not available yet" notice.
+- **Archive Detail Insights & Filtering (`#73`)**:
+  - Client-only enhancement on `/archives/[id]` with no schema, API, or data-source changes; `lib/utils/archive-insights.ts` stays pure (no `zod` or `react`), `ArchiveSummary.tsx` and `ArchiveInsights.tsx` are presentational, and `ArchiveDetailClient.tsx` manages local search, status filter, sort, and `Applications`/`Insights` tab state.
 
 ## Known constraints
 - **Function region**: Set in the Vercel dashboard (`hnd1`, co-located with Supabase Tokyo `ap-northeast-1`; Vercel Hobby plan allows a single region); `vercel.json` mirrors it.

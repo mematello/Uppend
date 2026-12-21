@@ -2,9 +2,13 @@
 
 *This file is the single source of truth for "what's true right now." It is rewritten in place at the close of every session — not appended to. Resolved items are removed here and folded into changelog.md / decisions.md instead. See architecture.md / decisions.md / schema.md / changelog.md for anything not called out below as recently changed.*
 
-*Last updated: 2026-12-20*
+*Last updated: 2026-12-21*
 
 ## 1. Confirmed working / shipped (Main branch)
+- **Archive detail search, filter, sort, summary, and insights (issue `#73`, merge `d83b6c8`, date `2026-12-21`)**: Client-only enhancement on `/archives/[id]` (no schema, API, or data-source changes; first three branch commits cite `#NN`, which is `#73`):
+  - Pure Zod-free/React-free helpers in `lib/utils/archive-insights.ts` (`filterArchiveItems`, `sortArchiveItems`, `statusBreakdown`, `outcomesSplit`, `milestones`, `offers`, `sourceBreakdown` with `"Other sources"` bucket, `monthlyActivity`, `monthlySeries` zero-filled and capped at 60 months, `averageFitSummary`, `topTechStack`, `topRejectionReasons`, `coverLetterSplit`) and `tests/archive-insights.test.ts` (29 tests).
+  - Presentational `components/ArchiveSummary.tsx` (one-sentence summary, equal-cell status strip, hairline-separated milestones) and `components/ArchiveInsights.tsx` (single-`Panel` insights view with segmented Outcomes bar, Sources table, zero-filled Monthly Activity column chart, Tech stack top 8, and one-line Application details), wired into `ArchiveDetailClient.tsx` with `Applications`/`Insights` `tablist`, search/status/sort toolbar, active status chip, desktop `aria-sort` column buttons, mobile sort controls, and stable pre-sort/filter `__rowKey` expansion.
+  - Verified (owner terminal, merged `main`): `24` test files / `300` tests passed, `tsc` exit `0`, `build` exit `0`, `git diff --check` exit `0`, checked files `i/lf`, ESLint in build `10` warnings / `0` errors. Build sizes: `/archives/[id]` `13.5 kB` / `206 kB` First Load (`199 kB` at `#43`), `/archives` `196 kB`, `/dashboard` `211 kB`, shared `136 kB`, Middleware `94.2 kB`. Owner-reported: itemised device pass on mobile and desktop. Unverified (`UNVERIFIED`): scripted overflow check at `390px`, production smoke test. Rollback: `git revert -m 1 d83b6c8`.
 - **Application archiving and snapshotting — Merge A (issue `#43`, merge `99cd4aa`, parents `c275616` and `7fcc725`, 26 branch commits on `feat/application-archives-43`, pushed 2026-12-20)**:
   - Migrations `20261220000000_application_archives.sql` and `20261220000100_archive_lossless_restore.sql` (owner-applied in the Supabase SQL editor; agent never executed SQL): `public.application_archives` (`size_bytes`, `schema_version`, 8 MB check, RLS `SELECT`/`DELETE` policies, `authenticated` grants `SELECT`/`DELETE` only), plus three `SECURITY DEFINER` (`search_path = ''`, `authenticated`-only `EXECUTE`) RPCs: `create_application_archive(p_name, p_ids, p_remove)` (50 archives, 1000 items, 8 MB/archive, 25 MB total, atomic `WITH d AS (DELETE ... RETURNING *)` when `p_remove` is true), `import_application_archive`, and `restore_application_archive` (appends new rows, skips duplicates by `lower(company_name)`, `lower(role)`, `date_applied`, keeps `created_at`, forces reminders off, keeps archive, coerces invalid fields).
   - Types/helpers/schemas: `ARCHIVE_FIELDS` (lossless allowlist including `raw_jd`; excluding `user_id`, `extraction_confidence`, `reminder_enabled`, `next_action_reminder_sent`) in `lib/types.ts`; pure Zod-free helpers in `lib/utils/archive.ts`; server-only Zod schemas in `lib/utils/archive-schemas.ts`; `safeExternalUrl` (`lib/utils/safe-url.ts`); `STATUS_CHIP`/`statusLabel` (`lib/utils/status-chip.ts`).
@@ -36,7 +40,7 @@
 - **Per-Call Provider Timeouts (merge de8f0ce)**: Per-call provider timeouts in `lib/ai/provider.ts` (45s timeout via AbortController + setTimeout) and error classification in `parseProviderError` in `lib/ai/models.ts`. Fallback loop advances on timeout/network error without retrying the same model. Pushed to `origin/main` in Session 27.
 - **DB Privilege Lockdown (merge 0752ba9)**: Sensitive RPC functions restricted to `service_role`, `v_reengagement_candidates` view secured from anon/authenticated access. Supabase advisor scan confirmed `auth_users_exposed` resolved.
 - **BYOK Stage 1 & 2 Multi-Provider Support**: Fallback chain supports custom keys for Google and Groq; Settings allows managing keys per provider; `/api/models` restricts available models to configured providers; BYOK failures do not exhaust shared pool or trigger operator alerts.
-- **Vitest Test Suite**: 23 files / 271 tests passing (`npm test`), validating provider routing, error classification, fallback mechanisms with mocks, ledger formatting/sort helpers, `resolveExtractedSource`, `resolveBackNavigation`, `messageTone`, `getDropzoneState`, `dashboard-columns`, archive helpers/schemas/routes/data-source/migration-key parity, and `safeExternalUrl`.
+- **Vitest Test Suite**: 24 files / 300 tests passing (`npm test`), validating provider routing, error classification, fallback mechanisms with mocks, ledger formatting/sort helpers, `resolveExtractedSource`, `resolveBackNavigation`, `messageTone`, `getDropzoneState`, `dashboard-columns`, archive helpers/schemas/routes/data-source/migration-key parity/insights, and `safeExternalUrl`.
 - **Privacy Policy**: Discloses Google and Groq as processors, links their terms, and details free-tier data usage for the shared AI pool.
 - **Email & Streak Architecture**: Automated streak tracking, at-risk/loss notifications, 14-day inactivity re-engagement flow via action tokens, and Gmail SMTP delivery.
 
@@ -120,18 +124,9 @@
 ## 3. Next steps, priority order
 
 1. **`#43` Merge B (Local Mode archives & migrate-on-signup)**: IndexedDB `archives` store, `lib/local/archives.ts`, Local Mode UI/data-source support, and `migrate/page.tsx` import on signup.
-2. **Security hardening follow-ups (from `#66`)**:
-   - `#68`: Quota hardening.
-   - `#69`: Storage hardening.
-   - `#71`: Cron, email, and export hardening.
-   - `#70`: Nodemailer.
-   - `#72`: Security headers.
+2. **Open security & hardening backlog**: `#68`, `#69`, `#71`, `#70`, `#72`.
 3. **Application sharing (`#44`)**: Share application details or postings with other users (note: archive items are untrusted user-imported JSONB and must never be reused as trusted shared data).
-4. **Remaining performance & infra backlog**:
-   - `#60`: Duplicate `auth.getUser()` calls across `middleware.ts` and protected routes (needs owner approval; check whether `getClaims()` is viable).
-   - `#62`: CI setup.
-   - `#63`: Hosting research.
-   - `#64`: `signOut` 403 (`user_not_found` after account deletion).
+4. **Remaining performance & infra backlog**: `#60`, `#62`, `#63`, `#64`.
 5. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
