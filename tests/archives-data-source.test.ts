@@ -6,8 +6,15 @@ import {
   deleteArchive,
   restoreArchive,
 } from '../lib/data-source';
+import * as localArchives from '../lib/local/archives';
 
-const LOCAL_MODE_MSG = 'Archives need an account for now. Local Mode support is coming.';
+vi.mock('../lib/local/archives', () => ({
+  listLocalArchives: vi.fn(),
+  getLocalArchive: vi.fn(),
+  createLocalArchive: vi.fn(),
+  deleteLocalArchive: vi.fn(),
+  restoreLocalArchive: vi.fn(),
+}));
 
 describe('Archives data-source', () => {
   const mockFetch = vi.fn();
@@ -22,12 +29,65 @@ describe('Archives data-source', () => {
   });
 
   describe('signedIn === false (Local Mode)', () => {
-    it('rejects all archive functions with the expected message without calling fetch', async () => {
-      await expect(fetchArchives(false)).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(fetchArchiveById(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(createArchive(false, 'Batch', null)).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(deleteArchive(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
-      await expect(restoreArchive(false, 'arc-1')).rejects.toThrow(LOCAL_MODE_MSG);
+    it('delegates fetchArchives to listLocalArchives without calling fetch', async () => {
+      const items = [{ id: 'local_arc_1', name: 'Q4', item_count: 2, size_bytes: 128, created_at: '2026-12-20' }];
+      vi.mocked(localArchives.listLocalArchives).mockResolvedValueOnce(items);
+
+      const res = await fetchArchives(false);
+      expect(localArchives.listLocalArchives).toHaveBeenCalledWith();
+      expect(res).toEqual(items);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('delegates fetchArchiveById to getLocalArchive and returns null when missing', async () => {
+      const archive = { id: 'local_arc_1', name: 'Q4', item_count: 1, schema_version: 1, created_at: '2026-12-20', items: [] };
+      vi.mocked(localArchives.getLocalArchive).mockResolvedValueOnce(archive).mockResolvedValueOnce(null);
+
+      const found = await fetchArchiveById(false, 'local_arc_1');
+      expect(localArchives.getLocalArchive).toHaveBeenCalledWith('local_arc_1');
+      expect(found).toEqual(archive);
+
+      const missing = await fetchArchiveById(false, 'missing');
+      expect(localArchives.getLocalArchive).toHaveBeenCalledWith('missing');
+      expect(missing).toBeNull();
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('delegates createArchive to createLocalArchive with null ids and default remove=false', async () => {
+      const meta = { id: 'local_arc_1', name: 'Batch', item_count: 3, size_bytes: 256, removed: false, created_at: '2026-12-20' };
+      vi.mocked(localArchives.createLocalArchive).mockResolvedValueOnce(meta);
+
+      const res = await createArchive(false, 'Batch', null);
+      expect(localArchives.createLocalArchive).toHaveBeenCalledWith('Batch', null, false);
+      expect(res).toEqual(meta);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('delegates createArchive to createLocalArchive with explicit ids and remove=true', async () => {
+      const meta = { id: 'local_arc_2', name: 'Selected', item_count: 2, size_bytes: 180, removed: true, created_at: '2026-12-20' };
+      vi.mocked(localArchives.createLocalArchive).mockResolvedValueOnce(meta);
+
+      const res = await createArchive(false, 'Selected', ['id-1', 'id-2'], true);
+      expect(localArchives.createLocalArchive).toHaveBeenCalledWith('Selected', ['id-1', 'id-2'], true);
+      expect(res).toEqual(meta);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('delegates deleteArchive to deleteLocalArchive without calling fetch', async () => {
+      vi.mocked(localArchives.deleteLocalArchive).mockResolvedValueOnce(undefined);
+
+      await deleteArchive(false, 'local_arc_1');
+      expect(localArchives.deleteLocalArchive).toHaveBeenCalledWith('local_arc_1');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('delegates restoreArchive to restoreLocalArchive without calling fetch', async () => {
+      const restored = { inserted: 2, skipped: 1 };
+      vi.mocked(localArchives.restoreLocalArchive).mockResolvedValueOnce(restored);
+
+      const res = await restoreArchive(false, 'local_arc_1');
+      expect(localArchives.restoreLocalArchive).toHaveBeenCalledWith('local_arc_1');
+      expect(res).toEqual(restored);
       expect(mockFetch).not.toHaveBeenCalled();
     });
   });

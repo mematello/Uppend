@@ -1,6 +1,7 @@
 import { User } from '@supabase/supabase-js';
 import { Application, ApplicationArchive, ApplicationArchiveMeta, RestoreResult } from './types';
 import * as localApp from './local/applications';
+import * as localArchive from './local/archives';
 import { createClient } from './supabase/client';
 
 export async function fetchApplications(user: User | null): Promise<Application[]> {
@@ -110,16 +111,10 @@ export async function fetchApplicationById(user: User | null, id: string): Promi
   }
 }
 
-const ARCHIVE_AUTH_ERROR = 'Archives need an account for now. Local Mode support is coming.';
-
-function requireArchiveSignedIn(signedIn: boolean): void {
-  if (!signedIn) {
-    throw new Error(ARCHIVE_AUTH_ERROR);
-  }
-}
-
 export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchiveMeta[]> {
-  requireArchiveSignedIn(signedIn);
+  if (!signedIn) {
+    return localArchive.listLocalArchives();
+  }
   const res = await fetch('/api/archives');
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || 'Failed to fetch archives');
@@ -127,7 +122,9 @@ export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchi
 }
 
 export async function fetchArchiveById(signedIn: boolean, id: string): Promise<ApplicationArchive | null> {
-  requireArchiveSignedIn(signedIn);
+  if (!signedIn) {
+    return localArchive.getLocalArchive(id);
+  }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`);
   if (res.status === 404) return null;
   const result = await res.json();
@@ -141,7 +138,9 @@ export async function createArchive(
   ids: string[] | null,
   remove: boolean = false
 ): Promise<ApplicationArchiveMeta> {
-  requireArchiveSignedIn(signedIn);
+  if (!signedIn) {
+    return localArchive.createLocalArchive(name, ids, remove);
+  }
   const res = await fetch('/api/archives', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -153,7 +152,9 @@ export async function createArchive(
 }
 
 export async function restoreArchive(signedIn: boolean, id: string): Promise<RestoreResult> {
-  requireArchiveSignedIn(signedIn);
+  if (!signedIn) {
+    return localArchive.restoreLocalArchive(id);
+  }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}/restore`, {
     method: 'POST',
   });
@@ -163,7 +164,9 @@ export async function restoreArchive(signedIn: boolean, id: string): Promise<Res
 }
 
 export async function deleteArchive(signedIn: boolean, id: string): Promise<void> {
-  requireArchiveSignedIn(signedIn);
+  if (!signedIn) {
+    return localArchive.deleteLocalArchive(id);
+  }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
