@@ -1,7 +1,6 @@
 import { User } from '@supabase/supabase-js';
 import { Application, ApplicationArchive, ApplicationArchiveMeta, RestoreResult } from './types';
 import * as localApp from './local/applications';
-import * as localArchive from './local/archives';
 import { createClient } from './supabase/client';
 
 export async function fetchApplications(user: User | null): Promise<Application[]> {
@@ -113,7 +112,8 @@ export async function fetchApplicationById(user: User | null, id: string): Promi
 
 export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchiveMeta[]> {
   if (!signedIn) {
-    return localArchive.listLocalArchives();
+    const { listLocalArchives } = await import('./local/archives');
+    return listLocalArchives();
   }
   const res = await fetch('/api/archives');
   const result = await res.json();
@@ -123,7 +123,8 @@ export async function fetchArchives(signedIn: boolean): Promise<ApplicationArchi
 
 export async function fetchArchiveById(signedIn: boolean, id: string): Promise<ApplicationArchive | null> {
   if (!signedIn) {
-    return localArchive.getLocalArchive(id);
+    const { getLocalArchive } = await import('./local/archives');
+    return getLocalArchive(id);
   }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`);
   if (res.status === 404) return null;
@@ -139,7 +140,8 @@ export async function createArchive(
   remove: boolean = false
 ): Promise<ApplicationArchiveMeta> {
   if (!signedIn) {
-    return localArchive.createLocalArchive(name, ids, remove);
+    const { createLocalArchive } = await import('./local/archives');
+    return createLocalArchive(name, ids, remove);
   }
   const res = await fetch('/api/archives', {
     method: 'POST',
@@ -153,7 +155,8 @@ export async function createArchive(
 
 export async function restoreArchive(signedIn: boolean, id: string): Promise<RestoreResult> {
   if (!signedIn) {
-    return localArchive.restoreLocalArchive(id);
+    const { restoreLocalArchive } = await import('./local/archives');
+    return restoreLocalArchive(id);
   }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}/restore`, {
     method: 'POST',
@@ -165,7 +168,8 @@ export async function restoreArchive(signedIn: boolean, id: string): Promise<Res
 
 export async function deleteArchive(signedIn: boolean, id: string): Promise<void> {
   if (!signedIn) {
-    return localArchive.deleteLocalArchive(id);
+    const { deleteLocalArchive } = await import('./local/archives');
+    return deleteLocalArchive(id);
   }
   const res = await fetch(`/api/archives/${encodeURIComponent(id)}`, {
     method: 'DELETE',

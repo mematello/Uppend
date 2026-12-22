@@ -120,9 +120,11 @@ export default function ArchivesClient({
           </Alert>
         )}
 
-        <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
-          {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives, {formatMegabytes(totalBytes)} MB of 25 MB used
-        </div>
+        {!isLoading && (
+          <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
+            {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives, {formatMegabytes(totalBytes)} MB of 25 MB used
+          </div>
+        )}
 
         {restoreResult && (
           <p role="status" className="text-sm text-ink">
