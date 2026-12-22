@@ -285,6 +285,11 @@ export function ArchiveDialog({
           <p className="text-xs text-muted-ink">
             Your streak, weekly count, goal and heatmap only count applications on your dashboard. Restoring an archive brings them back.
           </p>
+          {!signedIn && (
+            <p className="text-xs text-muted-ink">
+              Local archives are stored in this browser only. Create an account to keep them across devices.
+            </p>
+          )}
         </div>
 
         {validationMessage && (

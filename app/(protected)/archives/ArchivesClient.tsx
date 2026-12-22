@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -8,7 +8,7 @@ import { Panel } from '../../../components/ui/Panel';
 import { Alert } from '../../../components/ui/Alert';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { ApplicationArchiveMeta, RestoreResult } from '../../../lib/types';
-import { deleteArchive, restoreArchive } from '../../../lib/data-source';
+import { deleteArchive, fetchArchives, restoreArchive } from '../../../lib/data-source';
 import { ARCHIVE_LIMITS, formatMegabytes } from '../../../lib/utils/archive';
 
 export default function ArchivesClient({
@@ -21,6 +21,7 @@ export default function ArchivesClient({
   initialError?: string | null;
 }) {
   const [archives, setArchives] = useState<ApplicationArchiveMeta[]>(initialArchives);
+  const [isLoading, setIsLoading] = useState(isLocal);
   const [error, setError] = useState<string | null>(initialError);
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ApplicationArchiveMeta | null>(null);
@@ -28,6 +29,31 @@ export default function ArchivesClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const isRestoringRef = useRef(false);
+
+  useEffect(() => {
+    if (!isLocal) return;
+
+    let active = true;
+    setIsLoading(true);
+    setError(null);
+
+    fetchArchives(false)
+      .then((data) => {
+        if (active) setArchives(data);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load archives');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isLocal]);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -80,43 +106,52 @@ export default function ArchivesClient({
 
       <PageHeader eyebrow="05 / ARCHIVES" title="Past applications" />
 
-      {isLocal ? (
-        <Alert tone="default">
-          Archives need an account for now. Local Mode support is coming.{' '}
-          <Link href="/login" className="link-ink font-medium">
-            Log in
-          </Link>
-        </Alert>
-      ) : (
-        <div className="space-y-4">
-          <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
-            {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives, {formatMegabytes(totalBytes)} MB of 25 MB used
-          </div>
+      <div className="space-y-4">
+        {isLocal && (
+          <Alert tone="default">
+            Local archives are stored in this browser only.{' '}
+            <Link href="/signup" className="link-ink font-medium">
+              Sign up
+            </Link>{' '}
+            or{' '}
+            <Link href="/login" className="link-ink font-medium">
+              Log in
+            </Link>
+          </Alert>
+        )}
 
-          {restoreResult && (
-            <p role="status" className="text-sm text-ink">
-              Restored {restoreResult.inserted}, skipped {restoreResult.skipped}.{' '}
+        <div className="font-label text-xs uppercase tracking-wider text-muted-ink">
+          {archives.length} of {ARCHIVE_LIMITS.MAX_ARCHIVES} archives, {formatMegabytes(totalBytes)} MB of 25 MB used
+        </div>
+
+        {restoreResult && (
+          <p role="status" className="text-sm text-ink">
+            Restored {restoreResult.inserted}, skipped {restoreResult.skipped}.{' '}
+            <Link href="/dashboard" className="link-ink font-medium">
+              Go to dashboard
+            </Link>
+          </p>
+        )}
+
+        {error && (
+          <p role="status" className="text-sm text-red-700 dark:text-red-400">
+            {error}
+          </p>
+        )}
+
+        <Panel className="overflow-hidden">
+          {isLoading ? (
+            <div className="p-8 text-center text-sm text-muted-ink">
+              Loading archives...
+            </div>
+          ) : archives.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-ink">
+              No archives yet. Create one from the dashboard.{' '}
               <Link href="/dashboard" className="link-ink font-medium">
                 Go to dashboard
               </Link>
-            </p>
-          )}
-
-          {error && (
-            <p role="status" className="text-sm text-red-700 dark:text-red-400">
-              {error}
-            </p>
-          )}
-
-          <Panel className="overflow-hidden">
-            {archives.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-ink">
-                No archives yet. Create one from the dashboard.{' '}
-                <Link href="/dashboard" className="link-ink font-medium">
-                  Go to dashboard
-                </Link>
-              </div>
-            ) : (
+            </div>
+          ) : (
               <ul className="divide-y divide-hairline">
                 {archives.map((archive) => {
                   const formattedDate = new Date(archive.created_at).toLocaleDateString(undefined, {
@@ -196,8 +231,7 @@ export default function ArchivesClient({
             onConfirm={handleConfirmDelete}
             onCancel={() => setPendingDelete(null)}
           />
-        </div>
-      )}
+      </div>
     </div>
   );
 }
