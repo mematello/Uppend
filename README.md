@@ -10,7 +10,7 @@ Built to solve a real problem from my own job search: manually re-typing job pos
 
 ## What it does
 
-*   **No signup required** — jump straight into **Local Mode** to try it out. Your data saves securely to your browser (IndexedDB) and can be migrated to the cloud later if you create an account.
+*   **No signup required** — jump straight into **Local Mode** to try it out. Applications and archives save securely to your browser (IndexedDB) and can be migrated to the cloud if you create an account.
 *   **Paste a job description** into the app.
     ![New Job Application](./docs/screenshots/new_job_application.png)
 *   **AI extraction** — Gemini parses the raw text into structured fields: company, role, tech stack, salary range (with currency selector), location, source, recruiter contact, and notes.
@@ -19,7 +19,7 @@ Built to solve a real problem from my own job search: manually re-typing job pos
 *   **Review & save** — both results populate a single form; edit anything before saving.
 *   **Track the pipeline** — every saved application moves through statuses (Draft → Applied → Screening → Interview → Offer / Rejected / Withdrawn) on a dashboard you can search and filter.
     ![Dashboard View](./docs/screenshots/dashboard.png)
-*   **Application archiving & restore** — snapshot applications (losslessly preserving `raw_jd`) into named archives, optionally remove them from the active dashboard, and restore them later with automatic duplicate skipping.
+*   **Application archiving & restore** — snapshot applications (losslessly preserving `raw_jd`) into named archives in both cloud and Local Mode, optionally remove them from the active dashboard, and restore them later with automatic duplicate skipping.
 *   **Archive insights & filtering** — search, filter by status, sort columns, and inspect archive outcomes, milestones, sources, monthly activity, and tech stack on `/archives/[id]`.
 *   **Optional follow-up reminders** — set a "next action date" on any application, and a scheduled job emails you a reminder ahead of it. Leave it blank if you don't need a nudge.
     ![Reminder Notification](./docs/screenshots/reminder_notification.jpg)

@@ -5,16 +5,16 @@ This manifest tracks the repository's documentation files (the memory layer), th
 
 | File Path | Purpose | Rough Token Size | Last Updated |
 | :--- | :--- | :--- | :--- |
-| `README.md` | Main project entry point and setup instructions. | ~3,009 | 2026-12-21 |
+| `README.md` | Main project entry point and setup instructions. | ~3,019 | 2026-12-22 |
 | `AGENTS.md` | System prompt rules and constraints for AI agents. | ~1,228 | 2026-12-08 |
-| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~15,916 | 2026-12-21 |
-| `docs/manifest.md` | This file; index and token budget of all documentation. | ~488 | 2026-12-21 |
-| `docs/project_overview.md` | High-level summary of the product and its goals. | ~355 | 2026-08-25 |
-| `docs/architecture.md` | System architecture, tech stack, and core patterns. | ~4,698 | 2026-12-21 |
-| `docs/design.md` | Single source of truth for Uppend's visual language and tokens. | ~18,474 | 2026-12-21 |
+| `docs/current_state.md` | Single source of truth for current project status and active tasks. | ~16,431 | 2026-12-22 |
+| `docs/manifest.md` | This file; index and token budget of all documentation. | ~488 | 2026-12-22 |
+| `docs/project_overview.md` | High-level summary of the product and its goals. | ~349 | 2026-08-25 |
+| `docs/architecture.md` | System architecture, tech stack, and core patterns. | ~5,126 | 2026-12-22 |
+| `docs/design.md` | Single source of truth for Uppend's visual language and tokens. | ~18,587 | 2026-12-22 |
 | `docs/schema.md` | Database schemas, RLS policies, and Postgres functions. | ~4,592 | 2026-12-20 |
-| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~27,719 | 2026-12-21 |
-| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~45,686 | 2026-12-21 |
+| `docs/changelog.md` | Append-only log of shipped work and resolved issues. | ~28,643 | 2026-12-22 |
+| `docs/decisions.md` | Append-only log of architectural and technical trade-offs. | ~46,752 | 2026-12-22 |
 | `docs/prompts.md` | AI extraction and matching prompt templates. | ~1,384 | 2026-12-07 (Session 40) |
 | `docs/archive/sessions/2026-08-19-context_handoff.md` | Archived context from previous sessions. | ~270 | 2026-08-19 |
 
