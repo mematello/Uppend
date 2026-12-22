@@ -1301,7 +1301,7 @@
   - Schema change: None.
 - **Applications-first signup migration & selective cleanup**:
   - Context: Migrating both local applications and local archives on `/migrate` can partially succeed (e.g., per-row application update errors or hitting the 50-archive / 25 MB server limit).
-  - Decision: Add `failed_updates` to `POST /api/applications/migrate`, migrate applications first (`appsOk` requires `res.ok && failed_updates === 0`), then import archives one at a time oldest-first via `/api/archives/import` (deleting each local archive immediately on `201`), stopping on `409`/`401`/`5xx`/network/`storage limit` (`classifyImportResponse`), and using `planMigrationCleanup` to clear only what succeeded.
+  - Decision: Add `failed_updates` to `POST /api/applications/migrate`, migrate applications first (`appsOk` requires `res.ok && failed_updates === 0`), then import archives one at a time oldest-first via `/api/archives/import` (deleting each local archive immediately on `201`), classifying each response via `classifyImportResponse` (`201`: `imported`; `400`: `skip`; `413`: `stop` if message indicates storage limit, otherwise `skip`; all other statuses and network failures: `stop`), and using `planMigrationCleanup` to clear only what succeeded.
   - Reasoning: Prevents wiping unmigrated local data on partial failure while avoiding re-importing already-succeeded archives on retry.
   - Accepted trade-offs: If a `201` import response is lost in transit, retrying migration can create a duplicate server archive (`import_application_archive` has no idempotency key); local restore trims `company_name` and `role` (SQL `restore_application_archive` trim parity is `UNVERIFIED`).
   - Rollback: `git revert -m 1 2ed07c9`.
