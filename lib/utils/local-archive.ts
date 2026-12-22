@@ -407,6 +407,70 @@ export function classifyImportResponse(
   return 'stop';
 }
 
+export function prepareArchiveImport(
+  archive: unknown,
+  nowIso: string
+):
+  | { ok: true; payload: { name: string; created_at?: string; items: ArchivedApplication[] } }
+  | { ok: false; reason: string } {
+  if (!archive || typeof archive !== 'object' || Array.isArray(archive)) {
+    return { ok: false, reason: 'Archive record is invalid' };
+  }
+
+  const raw = archive as Record<string, unknown>;
+  if (!Array.isArray(raw.items) || raw.items.length === 0) {
+    return { ok: false, reason: 'Archive has no items' };
+  }
+
+  if (raw.items.length > LOCAL_ARCHIVE_LIMITS.MAX_ITEMS) {
+    return { ok: false, reason: 'Archive exceeds 1000 items' };
+  }
+
+  const items: ArchivedApplication[] = [];
+  for (const elem of raw.items) {
+    if (!elem || typeof elem !== 'object' || Array.isArray(elem)) {
+      return { ok: false, reason: 'Archive contains an invalid item' };
+    }
+    const sanitized = sanitizeLocalItem(elem as Record<string, unknown>);
+    if (!sanitized.ok) {
+      return { ok: false, reason: sanitized.reason };
+    }
+    items.push(sanitized.item);
+  }
+
+  const name =
+    typeof raw.name === 'string'
+      ? (normalizeArchiveName(raw.name) ?? 'Local archive')
+      : 'Local archive';
+
+  let createdAt: string | undefined;
+  if (typeof raw.created_at === 'string' && raw.created_at.trim().length > 0) {
+    const parsedArchiveMs = Date.parse(raw.created_at);
+    const nowMs = Date.parse(nowIso);
+    const isoRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+    if (
+      isoRegex.test(raw.created_at) &&
+      !Number.isNaN(parsedArchiveMs) &&
+      !Number.isNaN(nowMs) &&
+      parsedArchiveMs <= nowMs
+    ) {
+      createdAt = raw.created_at;
+    }
+  }
+
+  if (importBodyBytes(name, createdAt ?? nowIso, items) > LOCAL_ARCHIVE_LIMITS.MAX_BODY_BYTES) {
+    return { ok: false, reason: 'Archive exceeds import payload size limit' };
+  }
+
+  const payload: { name: string; created_at?: string; items: ArchivedApplication[] } = {
+    name,
+    ...(createdAt !== undefined ? { created_at: createdAt } : {}),
+    items,
+  };
+
+  return { ok: true, payload };
+}
+
 export function planMigrationCleanup(params: {
   appsOk: boolean | null;
   archiveOutcomes: readonly { id: string; outcome: 'imported' | 'skip' | 'stop' | 'not_attempted' }[];

@@ -7,6 +7,7 @@ import {
   prepareLocalArchive,
   planLocalRestore,
   classifyImportResponse,
+  prepareArchiveImport,
   planMigrationCleanup,
 } from '../lib/utils/local-archive';
 import { archiveImportSchema } from '../lib/utils/archive-schemas';
@@ -502,5 +503,75 @@ describe('planMigrationCleanup', () => {
       keptArchiveIds: [],
       clearEverything: true,
     });
+  });
+});
+
+describe('prepareArchiveImport', () => {
+  const nowIso = '2026-12-20T12:00:00.000Z';
+
+  it('builds a valid import payload that passes archiveImportSchema', () => {
+    const res = prepareArchiveImport(
+      {
+        id: 'local_arc_1',
+        name: '  Q4   Batch  ',
+        created_at: '2026-12-19T10:00:00.000Z',
+        items: [makeApp({ tech_stack: null, cover_letter_sent: null, user_id: 'drop' })],
+      },
+      nowIso
+    );
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.payload.name).toBe('Q4 Batch');
+    expect(res.payload.created_at).toBe('2026-12-19T10:00:00.000Z');
+    expect(res.payload.items).toHaveLength(1);
+    expect(archiveImportSchema.safeParse(res.payload).success).toBe(true);
+  });
+
+  it('falls back name to Local archive and omits invalid or future created_at', () => {
+    const res = prepareArchiveImport(
+      {
+        name: '   ',
+        created_at: '2099-01-01T00:00:00.000Z',
+        items: [makeApp()],
+      },
+      nowIso
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.payload.name).toBe('Local archive');
+    expect('created_at' in res.payload).toBe(false);
+    expect(archiveImportSchema.safeParse(res.payload).success).toBe(true);
+
+    const badDate = prepareArchiveImport(
+      {
+        name: 'Test',
+        created_at: 'not-a-date',
+        items: [makeApp()],
+      },
+      nowIso
+    );
+    expect(badDate.ok).toBe(true);
+    if (!badDate.ok) return;
+    expect('created_at' in badDate.payload).toBe(false);
+    expect(archiveImportSchema.safeParse(badDate.payload).success).toBe(true);
+  });
+
+  it('rejects empty, invalid items, > 1000 items, or oversized bodies', () => {
+    expect(prepareArchiveImport(null, nowIso).ok).toBe(false);
+    expect(prepareArchiveImport({ name: 'x', items: [] }, nowIso).ok).toBe(false);
+    expect(prepareArchiveImport({ name: 'x', items: [makeApp({ company_name: '' })] }, nowIso).ok).toBe(false);
+    expect(
+      prepareArchiveImport(
+        { name: 'x', items: Array.from({ length: 1001 }, (_, i) => makeApp({ id: `id-${i}` })) },
+        nowIso
+      ).ok
+    ).toBe(false);
+    expect(
+      prepareArchiveImport(
+        { name: 'x', items: Array.from({ length: 80 }, (_, i) => makeApp({ id: `b-${i}`, raw_jd: 'x'.repeat(48000) })) },
+        nowIso
+      ).ok
+    ).toBe(false);
   });
 });
