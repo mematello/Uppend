@@ -2,9 +2,16 @@
 
 *This file is the single source of truth for "what's true right now." It is rewritten in place at the close of every session — not appended to. Resolved items are removed here and folded into changelog.md / decisions.md instead. See architecture.md / decisions.md / schema.md / changelog.md for anything not called out below as recently changed.*
 
-*Last updated: 2026-12-21*
+*Last updated: 2026-12-22*
 
 ## 1. Confirmed working / shipped (Main branch)
+- **Local Mode archives & migrate-on-signup — Merge B (issue `#43`, merge `2ed07c9`, branch `feat/local-archives-43b`, tip `1b34c9e`, date `2026-12-22`)**: Completed `#43` with no Supabase schema changes or new dependencies:
+  - IndexedDB `DB_VERSION = 3` (`lib/local/db.ts`) with `STORE_ARCHIVES = 'archives'`, shared `createStores(db)` in both `onupgradeneeded` handlers, `db.onversionchange = () => db.close()`, and 5000 ms `onblocked` timeout errors in `getDb` and `clearDb` (`clearDb` resolves only on `onsuccess`).
+  - Pure helpers (`lib/utils/local-archive.ts`) enforcing `LOCAL_ARCHIVE_LIMITS` (`50` archives, `1000` items, `3,670,016` bytes / 3.5 MiB body cap, `26,214,400` bytes / 25 MiB total cap), sanitization (`archiveImportSchema` parity), prepare, restore planning, import response classification, import payload preparation, and selective migration cleanup; IndexedDB adapter (`lib/local/archives.ts`) with atomic single-transaction create-and-remove and restore.
+  - Dynamic `await import('./local/archives')` in `lib/data-source.ts` when `!signedIn`; Local Mode Archive button in `DashboardClient.tsx`, browser-only note in `ArchiveDialog.tsx`, and Local Mode support in `ArchivesClient.tsx` and `ArchiveDetailClient.tsx`.
+  - Additive `failed_updates` count in `POST /api/applications/migrate`; applications-first + oldest-first per-archive import + selective cleanup in `app/(protected)/migrate/page.tsx`; archive-aware `getLocalDataCounts` and copy in `SettingsClient.tsx` and `ClearLocalDataButton.tsx`.
+  - Verified (owner terminal, merged `main` = `origin/main` = `2ed07c9`): `26` test files / `333` tests passed (previously `24` / `300`), `tsc` exit `0`, `build` exit `0`, `git diff --check` exit `0`, LF gates passed, ESLint net-zero across changed files, dead-class scan `0` unexpected. First Load JS: `/dashboard` `211 kB`, `/archives` `197 kB`, `/archives/[id]` `206 kB`, `/settings` `208 kB`, `/migrate` `131 kB`. Owner-reported device checklist passed. Issue `#43` closed; Project Status `Done`. Rollback: `git revert -m 1 2ed07c9`.
+  - Unverified (`UNVERIFIED`): itemised device results, production smoke test, blocked v2 upgrade and maximum-limit device testing, and SQL trim parity for `restore_application_archive`. Accepted trade-offs: local compact JSON vs server JSONB storage size differences, duplicate archive creation if a `201` import response is lost and retried, invalid/oversized archives remaining local, blocked deletion potentially completing after the 5s timeout, legacy migration open having no blocked timeout.
 - **Archive detail search, filter, sort, summary, and insights (issue `#73`, merge `d83b6c8`, date `2026-12-21`)**: Client-only enhancement on `/archives/[id]` (no schema, API, or data-source changes; first three branch commits cite `#NN`, which is `#73`):
   - Pure Zod-free/React-free helpers in `lib/utils/archive-insights.ts` (`filterArchiveItems`, `sortArchiveItems`, `statusBreakdown`, `outcomesSplit`, `milestones`, `offers`, `sourceBreakdown` with `"Other sources"` bucket, `monthlyActivity`, `monthlySeries` zero-filled and capped at 60 months, `averageFitSummary`, `topTechStack`, `topRejectionReasons`, `coverLetterSplit`) and `tests/archive-insights.test.ts` (29 tests).
   - Presentational `components/ArchiveSummary.tsx` (one-sentence summary, equal-cell status strip, hairline-separated milestones) and `components/ArchiveInsights.tsx` (single-`Panel` insights view with segmented Outcomes bar, Sources table, zero-filled Monthly Activity column chart, Tech stack top 8, and one-line Application details), wired into `ArchiveDetailClient.tsx` with `Applications`/`Insights` `tablist`, search/status/sort toolbar, active status chip, desktop `aria-sort` column buttons, mobile sort controls, and stable pre-sort/filter `__rowKey` expansion.
@@ -40,14 +47,13 @@
 - **Per-Call Provider Timeouts (merge de8f0ce)**: Per-call provider timeouts in `lib/ai/provider.ts` (45s timeout via AbortController + setTimeout) and error classification in `parseProviderError` in `lib/ai/models.ts`. Fallback loop advances on timeout/network error without retrying the same model. Pushed to `origin/main` in Session 27.
 - **DB Privilege Lockdown (merge 0752ba9)**: Sensitive RPC functions restricted to `service_role`, `v_reengagement_candidates` view secured from anon/authenticated access. Supabase advisor scan confirmed `auth_users_exposed` resolved.
 - **BYOK Stage 1 & 2 Multi-Provider Support**: Fallback chain supports custom keys for Google and Groq; Settings allows managing keys per provider; `/api/models` restricts available models to configured providers; BYOK failures do not exhaust shared pool or trigger operator alerts.
-- **Vitest Test Suite**: 24 files / 300 tests passing (`npm test`), validating provider routing, error classification, fallback mechanisms with mocks, ledger formatting/sort helpers, `resolveExtractedSource`, `resolveBackNavigation`, `messageTone`, `getDropzoneState`, `dashboard-columns`, archive helpers/schemas/routes/data-source/migration-key parity/insights, and `safeExternalUrl`.
+- **Vitest Test Suite**: 26 files / 333 tests passing (`npm test`), validating provider routing, error classification, fallback mechanisms with mocks, ledger formatting/sort helpers, `resolveExtractedSource`, `resolveBackNavigation`, `messageTone`, `getDropzoneState`, `dashboard-columns`, archive helpers/schemas/routes/data-source/migration-key parity/insights/local-archives, `applications/migrate` route, and `safeExternalUrl`.
 - **Privacy Policy**: Discloses Google and Groq as processors, links their terms, and details free-tier data usage for the shared AI pool.
 - **Email & Streak Architecture**: Automated streak tracking, at-risk/loss notifications, 14-day inactivity re-engagement flow via action tokens, and Gmail SMTP delivery.
 
 ## 2. Open / blocking
-- **`#43` Merge B pending (Local Mode archives & migrate-on-signup)**: `lib/local/db.ts` (`DB_VERSION` bump and `archives` store), `lib/local/archives.ts`, `lib/data-source.ts` (`signedIn === false` routing), `/archives` & `/archives/[id]` Local Mode support, and `app/(protected)/migrate/page.tsx` + `/api/archives/import` wiring on signup are not yet implemented.
 - **`scrollbar-gutter` suspicion on `/archives/[id]` (`UNVERIFIED`)**: Expanding a short archive detail table on desktop can cross `100vh` and trigger the page scrollbar; `globals.css` was not edited.
-- **`#43` remaining production smoke-test items & itemised device pass pending (`UNVERIFIED`)**: Production removal test (archive with removal, dashboard update) passed, owner-reported 2026-12-20; remaining smoke-test items (restore, second restore, delete, logged-out view, mobile menu link) and the itemised device pass remain `UNVERIFIED`.
+- **`#43` remaining production smoke-test items & itemised device pass pending (`UNVERIFIED`)**: Production smoke test for Merge B and itemised device-pass checklists remain `UNVERIFIED`.
 - **`next/font/google` build flake (fourth occurrence)**: During `#43` branch verification, `npm run build` failed once with `next/font/google` JetBrains Mono resolve errors and passed on retry; cause not established.
 - **Eyebrow & title repetition on `/settings` and `/dashboard`**: `PageHeader` repeats the section noun in eyebrow and title (`04 / SETTINGS` / `Settings`, `01 / DASHBOARD` / `Welcome, ...`), unlike `/archives` (`05 / ARCHIVES` / `Past applications`).
 - **`extraction_confidence` not covered by archive/restore**: Excluded from `ARCHIVE_FIELDS` by design; restoring an archived application does not restore `extraction_confidence` (nor `reminder_enabled` / `next_action_reminder_sent`, which are forced `false`).
@@ -123,29 +129,27 @@
 
 ## 3. Next steps, priority order
 
-1. **`#43` Merge B (Local Mode archives & migrate-on-signup)**: IndexedDB `archives` store, `lib/local/archives.ts`, Local Mode UI/data-source support, and `migrate/page.tsx` import on signup.
-2. **Security hardening follow-ups (from `#66`)**:
+1. **Security hardening follow-ups (from `#66`)**:
    - `#68`: Quota hardening.
    - `#69`: Storage hardening.
    - `#71`: Cron, email, and export hardening.
    - `#70`: Nodemailer.
    - `#72`: Security headers.
-3. **Application sharing (`#44`)**: Share application details or postings with other users (note: archive items are untrusted user-imported JSONB and must never be reused as trusted shared data).
-4. **Remaining performance & infra backlog**:
+2. **Application sharing (`#44`)**: Share application details or postings with other users (note: archive items are untrusted user-imported JSONB and must never be reused as trusted shared data).
+3. **Remaining performance & infra backlog**:
    - `#60`: Duplicate `auth.getUser()` calls across `middleware.ts` and protected routes (needs owner approval; check whether `getClaims()` is viable).
    - `#62`: CI setup.
    - `#63`: Hosting research.
    - `#64`: `signOut` 403 (`user_not_found` after account deletion).
-5. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
+4. **Maintenance list and GitHub Project backlog**: Work through GitHub Project 2 (`Uppend Roadmap`) — issues `#50` (migrate delete and logout modals to `Dialog`) and `#51` (`Dialog` focus trap and restore) first — plus the maintenance items:
    - Remove `seed_and_test.js` on its own branch.
    - Remove unused `public/videos/uppend-vid-demo.mp4`.
    - Add `metadataBase` to root metadata and create default OG image.
    - Decide on `scratch/run-tests.ts`.
-6. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
+5. **Empty states review**: Decide whether any empty state needs work (`redesign/modals-states` did not touch empty states).
 
 ## 4. Future plans (not yet scoped)
 
 - **JD URL-fetching**: Large feature to fetch job descriptions directly from posting URLs (touches Protected AI Routes).
 - **Non-tech job seeker generalization**: Broaden platform scope for non-tech job seekers (touches `applications.tech_stack` schema and AI prompts).
-- **Application archiving & snapshotting**: Archive past applications rather than hard-deleting.
 - **Application sharing**: Share application details or postings with other users.

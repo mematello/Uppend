@@ -40,6 +40,7 @@ lib/
     archive.ts          → Pure client-safe archive limits, name normalization, snapshot builder, selection, and formatting helpers (Zod-free)
     archive-insights.ts → Pure client-safe archive search, sort, breakdown, milestone, and monthly-series helpers (Zod-free, React-free)
     archive-schemas.ts  → Server-only Zod schemas and RPC error mapping for archive API routes
+    local-archive.ts    → Pure client-safe local archive limits, sanitization, prepare, restore, import-classification, and migration-cleanup helpers (Zod-free)
     safe-url.ts         → URL allowlist helper (http/https only) for untrusted stored links
     status-chip.ts      → Literal STATUS_CHIP class dictionary and statusLabel helper
     email.ts            → Shared Nodemailer transporter (lazy-verified) for all system emails
@@ -53,8 +54,8 @@ lib/
   ai/alerting.ts        → Operator alerting for AI model exhaustion and deprecation
   cache/                → Server-side unstable_cache wrappers (applications.ts, quotes.ts)
   supabase/             → Browser / server / service-role Supabase clients
-  local/                → IndexedDB adapters (`db.ts`, `applications.ts`) for local-mode
-  data-source.ts        → Data abstraction layer routing between Supabase and IndexedDB
+  local/                → IndexedDB adapters (`db.ts` v3, `applications.ts`, `archives.ts`) for local-mode
+  data-source.ts        → Data abstraction layer routing between Supabase and IndexedDB (dynamic-importing `local/archives.ts` when signed out)
 docs/
   schema.md             → Database schema reference
   design.md             → Single source of truth for visual language, design tokens, and UI rules
@@ -74,7 +75,7 @@ scripts/
 ## Key conventions
 - **State & Data Access**: Next.js App Router conventions with Server Components where possible.
 - **Dashboard cached query projection**: `lib/cache/applications.ts` selects only `DASHBOARD_COLUMNS` (`lib/types.ts`), the cache `keyParts` are `applications-dashboard-` + `userId`, `tags` stay `applications-` + `userId` and are revalidated by the three mutation routes, consumers use `DashboardApplication` or `Pick<Application, 'created_at'>`, and local mode is unaffected.
-- **Local-Mode Abstraction**: A unified data-source layer (`lib/data-source.ts`) handles transparent routing to either Supabase or IndexedDB based on authentication state.
+- **Local-Mode Abstraction**: A unified data-source layer (`lib/data-source.ts`) handles transparent routing to either Supabase or IndexedDB based on authentication state (using dynamic `import('./local/archives')` when `!signedIn` so signed-in bundles stay lean). IndexedDB (`uppend_local`, `DB_VERSION = 3`) stores both `applications` and `archives` via shared `createStores(db)`, with `onversionchange` auto-close and 5000 ms `onblocked` timeout errors.
 - **Security & RLS**: All Supabase tables use Row Level Security (RLS) scoping data to `auth.uid()`. `users`, `system_events`, `system_alerts_state`, and `action_tokens` have RLS enabled with no policies (blocking client access without explicit deny-all policies) and no client grants. Client roles (`anon`, `authenticated`) are revoked by default via `20261205000000` / `20261205000001` and granted only the minimum table privileges the app requires; every migration creating objects in `public` must explicitly revoke from `anon, authenticated` and grant only what is needed.
 - **Free Tier Restrictions**: Increments and decrements of `free_ai_uses_remaining` are handled exclusively via the `decrement_free_ai_uses` RPC. A Postgres trigger (`protect_free_ai_uses`) prevents client resets.
 - **API Defense-in-Depth**: Server-side API routes explicitly re-scope database queries to the authenticated user, acting as a secondary defense layer alongside RLS.
@@ -109,7 +110,11 @@ scripts/
   - `revalidateTag(\`applications-${user.id}\`)` is called on `/api/archives` `POST` only when `removed === true`, and always on `/api/archives/[id]/restore` `POST`.
   - `/api/archives/import` enforces a 4 MB raw-body cap (`4 * 1024 * 1024`) before `JSON.parse` to stay under Vercel's 4.5 MB limit.
   - Zod schemas live exclusively in server-only `lib/utils/archive-schemas.ts` (never imported in `lib/utils/archive.ts`) so client bundles do not pull `zod`.
-  - `/archives` fetches metadata on the server (`app/(protected)/archives/page.tsx`) and passes `initialArchives` to `ArchivesClient`; `/archives/[id]` fetches detail on the client and shares `ArchiveDetailSkeleton.tsx` with `loading.tsx`; `middleware.ts` allowlists `/archives` and `/archives/[id]` in `isPublicRoute` so Local Mode renders a clear "not available yet" notice.
+  - `/archives` fetches metadata on the server (`app/(protected)/archives/page.tsx`) and passes `initialArchives` to `ArchivesClient` when signed in, while Local Mode fetches from IndexedDB in a `useEffect` (`isLoading` initial `true` for Local Mode); `/archives/[id]` fetches detail on the client in both modes and shares `ArchiveDetailSkeleton.tsx` with `loading.tsx`; `middleware.ts` allowlists `/archives` and `/archives/[id]` in `isPublicRoute`.
+- **Local Mode Archives & Migrate-on-Signup (`#43`, Merge B)**:
+  - `lib/local/archives.ts` implements `listLocalArchives`, `getLocalArchive`, `getAllLocalArchives`, `createLocalArchive` (atomic single-transaction readwrite over `archives` and `applications`), `deleteLocalArchive`, `restoreLocalArchive` (duplicate skipping by `lower(company_name)`, `lower(role)`, `date_applied` + field coercions), `getLocalDataCounts`, and `clearLocalApplications`, driven by pure rules in `lib/utils/local-archive.ts` (`50` archives, `1000` items, `3,670,016` bytes / 3.5 MiB body cap, `26,214,400` bytes / 25 MiB total cap).
+  - `app/(protected)/migrate/page.tsx` reads `getLocalDataCounts()`, migrates applications first via `POST /api/applications/migrate` (which returns additive `failed_updates`), then imports archives one-by-one oldest-first via `POST /api/archives/import`, deleting each imported local archive immediately and keeping failed/stopped items via `planMigrationCleanup`.
+  - `SettingsClient.tsx` (`getLocalDataCounts`) and `ClearLocalDataButton.tsx` account for both local applications and local archives.
 - **Archive Detail Insights & Filtering (`#73`)**:
   - Client-only enhancement on `/archives/[id]` with no schema, API, or data-source changes; `lib/utils/archive-insights.ts` stays pure (no `zod` or `react`), `ArchiveSummary.tsx` and `ArchiveInsights.tsx` are presentational, and `ArchiveDetailClient.tsx` manages local search, status filter, sort, and `Applications`/`Insights` tab state.
 

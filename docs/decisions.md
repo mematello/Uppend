@@ -1236,7 +1236,7 @@
   - Context: Users navigate to `/archives` from the dashboard nav and drill into `/archives/[id]`. Client-only fetching on `/archives` caused a flash of `"Loading archives..."`, and detail loading showed bare text.
   - Decision: `/archives` uses eyebrow `05 / ARCHIVES` with title `"Past applications"` and fetches metadata (`id`, `name`, `item_count`, `size_bytes`, `created_at`) on the server via the cookie client (`app/(protected)/archives/page.tsx`), passing `initialArchives` to `ArchivesClient`. `/archives/[id]` keeps client fetching via `fetchArchiveById` and shares `ArchiveDetailSkeleton.tsx` between `loading.tsx` and `ArchiveDetailClient` (`isLoading`), with `table-fixed` column widths, hover/expanded chevron toggle, and `safeExternalUrl` for all job links.
   - Reasoning: Eliminates the `/archives` list loading flash while keeping the large `items` JSONB payload off the initial `/archives` RSC payload and reusing one skeleton for detail loading.
-  - Accepted trade-offs: `/archives/[id]` still performs a client fetch after route mount; Local Mode (`!user`) shows a `"not available yet"` notice in Merge A.
+  - Accepted trade-offs: `/archives/[id]` still performs a client fetch after route mount; Local Mode (`!user`) initially showed a `"not available yet"` notice in Merge A (superseded in Merge B `2ed07c9`).
   - Rollback: Revert commit `7fcc725`.
   - Schema change: None.
 
@@ -1275,4 +1275,34 @@
   - Reasoning: Makes inactive months visible as 1px baseline stubs in the column chart without risking unbounded DOM growth.
   - Accepted trade-offs: Archives spanning more than 5 years show only the latest 60 months in the chart.
   - Rollback: `git revert -m 1 d83b6c8`.
+  - Schema change: None.
+
+## [2026-12-22] — Local Mode archives & migrate-on-signup (`#43`, Merge B)
+- **IndexedDB v3, shared `createStores`, and 5s blocked timeouts**:
+  - Context: Local Mode needed an `archives` object store without duplicating schema-creation logic across `getDb` and `migrateLegacyDb`, and needed to avoid hanging indefinitely when another tab holds an open v2 connection.
+  - Decision: Bump `DB_VERSION` to `3`, export `STORE_ARCHIVES = 'archives'` and `createStores(db)` (used in both `onupgradeneeded` handlers), attach `db.onversionchange = () => db.close()` in `getDb`, and reject after a 5000 ms `onblocked` timer in `getDb` and `clearDb` (`clearDb` now resolves only on `onsuccess`).
+  - Reasoning: Prevents silent partial upgrades and surfaces an actionable `"Close other Uppend tabs and reload."` message instead of hanging or falsely reporting success.
+  - Accepted trade-offs: Blocked deletion may still complete in the browser after the 5-second timeout rejects; the legacy `applyflow_local` migration open has no blocked timeout.
+  - Rollback: `git revert -m 1 2ed07c9`.
+  - Schema change: None (Supabase untouched; client-side IndexedDB only).
+- **Local archive limits and compact JSON vs server JSONB sizing**:
+  - Context: Local archives must import cleanly into `/api/archives/import` (which enforces a 4 MB raw-body cap to stay under Vercel's 4.5 MB limit) while matching Postgres limits (`50` archives, `1000` items, `26,214,400` bytes total).
+  - Decision: Enforce `LOCAL_ARCHIVE_LIMITS` (`MAX_ARCHIVES: 50`, `MAX_ITEMS: 1000`, `MAX_BODY_BYTES: 3670016` / 3.5 MiB for `{ name, created_at, items }`, `MAX_TOTAL_BYTES: 26214400` / 25 MiB) in pure `lib/utils/local-archive.ts`, using `utf8ByteLength(JSON.stringify(items))` for `size_bytes`.
+  - Reasoning: Keeping `importBodyBytes` <= 3.5 MiB guarantees headroom under `/api/archives/import`'s 4 MB cap when migrating to the cloud.
+  - Accepted trade-offs: Local compact JSON `size_bytes` and server `JSONB` `octet_length(items::text)` storage sizes differ slightly; invalid or oversized local archives are skipped during migration and remain local.
+  - Rollback: `git revert -m 1 2ed07c9`.
+  - Schema change: None.
+- **Dynamic import of `lib/local/archives.ts` in `lib/data-source.ts`**:
+  - Context: Static top-level imports of `lib/local/archives.ts` in `lib/data-source.ts` pulled IndexedDB archive helpers into signed-in route bundles (`/dashboard`, `/new`, `/applications/[id]`).
+  - Decision: Use dynamic `await import('./local/archives')` inside each `!signedIn` branch of `lib/data-source.ts`.
+  - Reasoning: Keeps signed-in First Load JS unchanged (`211 kB` `/dashboard`, `202 kB` `/applications/[id]`, `204 kB` `/new`) while transparently routing Local Mode calls to IndexedDB.
+  - Accepted trade-offs: First Local Mode archive action incurs a small dynamic chunk load.
+  - Rollback: `git revert -m 1 2ed07c9`.
+  - Schema change: None.
+- **Applications-first signup migration & selective cleanup**:
+  - Context: Migrating both local applications and local archives on `/migrate` can partially succeed (e.g., per-row application update errors or hitting the 50-archive / 25 MB server limit).
+  - Decision: Add `failed_updates` to `POST /api/applications/migrate`, migrate applications first (`appsOk` requires `res.ok && failed_updates === 0`), then import archives one at a time oldest-first via `/api/archives/import` (deleting each local archive immediately on `201`), stopping on `409`/`401`/`5xx`/network/`storage limit` (`classifyImportResponse`), and using `planMigrationCleanup` to clear only what succeeded.
+  - Reasoning: Prevents wiping unmigrated local data on partial failure while avoiding re-importing already-succeeded archives on retry.
+  - Accepted trade-offs: If a `201` import response is lost in transit, retrying migration can create a duplicate server archive (`import_application_archive` has no idempotency key); local restore trims `company_name` and `role` (SQL `restore_application_archive` trim parity is `UNVERIFIED`).
+  - Rollback: `git revert -m 1 2ed07c9`.
   - Schema change: None.
