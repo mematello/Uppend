@@ -154,85 +154,85 @@ export default function ArchivesClient({
               </Link>
             </div>
           ) : (
-              <ul className="divide-y divide-hairline">
-                {archives.map((archive) => {
-                  const formattedDate = new Date(archive.created_at).toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                  });
+            <ul className="divide-y divide-hairline">
+              {archives.map((archive) => {
+                const formattedDate = new Date(archive.created_at).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                });
 
-                  return (
-                    <li
-                      key={archive.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-row-hover transition-colors"
+                return (
+                  <li
+                    key={archive.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-row-hover transition-colors"
+                  >
+                    <Link
+                      href={`/archives/${archive.id}`}
+                      className="min-w-0 flex-1 focus-ink rounded-ledger"
                     >
-                      <Link
-                        href={`/archives/${archive.id}`}
-                        className="min-w-0 flex-1 focus-ink rounded-ledger"
-                      >
-                        <div className="font-display text-lg text-ink truncate">
-                          {archive.name}
-                        </div>
-                        <div className="text-xs font-label uppercase tracking-wider text-muted-ink mt-0.5">
-                          {archive.item_count} applications &middot; {formattedDate}
-                        </div>
-                      </Link>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={restoringId === archive.id || deletingId === archive.id}
-                          onClick={() => setPendingRestore(archive)}
-                          className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                          {restoringId === archive.id ? 'Restoring...' : 'Restore'}
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={deletingId === archive.id || restoringId === archive.id}
-                          onClick={() => setPendingDelete(archive)}
-                          className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          {deletingId === archive.id ? 'Deleting...' : 'Delete'}
-                        </button>
+                      <div className="font-display text-lg text-ink truncate">
+                        {archive.name}
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
+                      <div className="text-xs font-label uppercase tracking-wider text-muted-ink mt-0.5">
+                        {archive.item_count} applications &middot; {formattedDate}
+                      </div>
+                    </Link>
 
-          <ConfirmDialog
-            open={pendingRestore !== null}
-            eyebrow="Restore archive"
-            message={
-              pendingRestore
-                ? `Add ${pendingRestore.item_count} applications from "${pendingRestore.name}" to your dashboard? Applications you already have with the same company, role and date applied are skipped. The archive is kept.`
-                : ''
-            }
-            confirmLabel="Restore archive"
-            onConfirm={handleConfirmRestore}
-            onCancel={() => setPendingRestore(null)}
-          />
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={restoringId === archive.id || deletingId === archive.id}
+                        onClick={() => setPendingRestore(archive)}
+                        className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                        {restoringId === archive.id ? 'Restoring...' : 'Restore'}
+                      </button>
 
-          <ConfirmDialog
-            open={pendingDelete !== null}
-            eyebrow="Delete archive"
-            message={
-              pendingDelete
-                ? `Are you sure you want to permanently delete "${pendingDelete.name}"? This action cannot be undone.`
-                : ''
-            }
-            confirmLabel="Delete archive"
-            destructive
-            onConfirm={handleConfirmDelete}
-            onCancel={() => setPendingDelete(null)}
-          />
+                      <button
+                        type="button"
+                        disabled={deletingId === archive.id || restoringId === archive.id}
+                        onClick={() => setPendingDelete(archive)}
+                        className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        {deletingId === archive.id ? 'Deleting...' : 'Delete'}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <ConfirmDialog
+          open={pendingRestore !== null}
+          eyebrow="Restore archive"
+          message={
+            pendingRestore
+              ? `Add ${pendingRestore.item_count} applications from "${pendingRestore.name}" to your dashboard? Applications you already have with the same company, role and date applied are skipped. The archive is kept.`
+              : ''
+          }
+          confirmLabel="Restore archive"
+          onConfirm={handleConfirmRestore}
+          onCancel={() => setPendingRestore(null)}
+        />
+
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          eyebrow="Delete archive"
+          message={
+            pendingDelete
+              ? `Are you sure you want to permanently delete "${pendingDelete.name}"? This action cannot be undone.`
+              : ''
+          }
+          confirmLabel="Delete archive"
+          destructive
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
       </div>
     </div>
   );
