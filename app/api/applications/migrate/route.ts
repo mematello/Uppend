@@ -82,6 +82,7 @@ export async function POST(request: Request) {
     }
 
     // Execute updates
+    let failedUpdates = 0;
     for (const update of existingRecordsToUpdate) {
       const { error: updateError } = await supabase
         .from('applications')
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       
       if (updateError) {
         console.error("Migration update error:", updateError);
+        failedUpdates++;
         // Continue with others even if one fails
       }
     }
@@ -109,7 +111,15 @@ export async function POST(request: Request) {
 
     revalidateTag(`applications-${user.id}`);
 
-    return NextResponse.json({ success: true, inserted: newRecordsToInsert.length, updated: existingRecordsToUpdate.length }, { status: 200 });
+    return NextResponse.json(
+      {
+        success: true,
+        inserted: newRecordsToInsert.length,
+        updated: existingRecordsToUpdate.length,
+        failed_updates: failedUpdates,
+      },
+      { status: 200 }
+    );
 
   } catch (error: unknown) {
     console.error('Migration error:', error);

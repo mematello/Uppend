@@ -7,7 +7,6 @@ import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, RotateCcw, Search, Tra
 import { PageHeader } from '../../../../components/ui/PageHeader';
 import { Panel } from '../../../../components/ui/Panel';
 import { Chip } from '../../../../components/ui/Chip';
-import { Alert } from '../../../../components/ui/Alert';
 import { Field } from '../../../../components/ui/Field';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { ArchiveSummary } from '../../../../components/ArchiveSummary';
@@ -62,7 +61,7 @@ export default function ArchiveDetailClient({
   const router = useRouter();
   const [archive, setArchive] = useState<ApplicationArchive | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [isLoading, setIsLoading] = useState(!isLocal);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -81,8 +80,6 @@ export default function ArchiveDetailClient({
   const insightsTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (isLocal) return;
-
     let active = true;
     setIsLoading(true);
     setError(null);
@@ -184,29 +181,6 @@ export default function ArchiveDetailClient({
     });
     return sortArchiveItems(filtered, sortField, sortAsc);
   }, [keyedItems, searchQuery, statusFilter, sortField, sortAsc]);
-
-  if (isLocal) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8">
-        <Link
-          href="/archives"
-          className="btn-secondary rounded-ledger min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-2 mb-4"
-          aria-label="Back"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        </Link>
-
-        <PageHeader eyebrow="05 / ARCHIVES" title="Archive" />
-
-        <Alert tone="default">
-          Archives need an account for now. Local Mode support is coming.{' '}
-          <Link href="/login" className="link-ink font-medium">
-            Log in
-          </Link>
-        </Alert>
-      </div>
-    );
-  }
 
   if (isLoading) {
     return <ArchiveDetailSkeleton />;

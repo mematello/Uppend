@@ -44,7 +44,7 @@ export function ClearLocalDataButton() {
       <ConfirmDialog
         open={showConfirm}
         eyebrow="Clear local data"
-        message="Are you sure you want to permanently delete all local application data? This action cannot be undone."
+        message="Are you sure you want to permanently delete all local applications and archives? This action cannot be undone."
         confirmLabel="Clear local data"
         destructive
         onConfirm={() => { setShowConfirm(false); executeClear(); }}

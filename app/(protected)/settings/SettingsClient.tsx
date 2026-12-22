@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import ResumePreviewModal from "../../../components/ResumePreviewModal";
 import ResumeUploader from "../../../components/ResumeUploader";
 import { updatePreferredProvider, saveApiKey, deleteApiKey } from './actions';
-import { getApplications } from '../../../lib/local/applications';
+import { getLocalDataCounts } from '../../../lib/local/archives';
 import { ClearLocalDataButton } from '../../../components/ClearLocalDataButton';
 import { Alert } from '../../../components/ui/Alert';
 import { messageTone } from '../../../lib/utils/message-tone';
@@ -298,8 +298,8 @@ export default function SettingsClient({
   const [hasLocalData, setHasLocalData] = useState(false);
 
   useEffect(() => {
-    getApplications().then((apps) => {
-      setHasLocalData(apps && apps.length > 0);
+    getLocalDataCounts().then(({ applications, archives }) => {
+      setHasLocalData(applications > 0 || archives > 0);
     }).catch(err => {
       console.error("Failed to check local data:", err);
     });
@@ -1063,7 +1063,7 @@ export default function SettingsClient({
               <div className="flex flex-col justify-between gap-3 p-4 border border-hairline rounded-ledger">
                 <div>
                   <h3 className="font-medium text-ink">Clear local data</h3>
-                  <p className="text-sm text-muted-ink mt-0.5">Removes Local Mode applications stored in this browser. Your account data is not affected.</p>
+                  <p className="text-sm text-muted-ink mt-0.5">Removes Local Mode applications and archives stored in this browser. Your account data is not affected.</p>
                 </div>
                 <ClearLocalDataButton />
               </div>

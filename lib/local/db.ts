@@ -1,6 +1,19 @@
 export const DB_NAME = 'uppend_local';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 export const STORE_APPLICATIONS = 'applications';
+export const STORE_ARCHIVES = 'archives';
+
+const BLOCKED_ERROR_MSG =
+  'Local data is in use by another Uppend tab. Close other Uppend tabs and reload.';
+
+export function createStores(db: IDBDatabase): void {
+  if (!db.objectStoreNames.contains(STORE_APPLICATIONS)) {
+    db.createObjectStore(STORE_APPLICATIONS, { keyPath: 'id' });
+  }
+  if (!db.objectStoreNames.contains(STORE_ARCHIVES)) {
+    db.createObjectStore(STORE_ARCHIVES, { keyPath: 'id' });
+  }
+}
 
 let migrationPromise: Promise<void> | null = null;
 
@@ -53,9 +66,7 @@ async function migrateLegacyDb(): Promise<void> {
             const openReq = indexedDB.open(DB_NAME, DB_VERSION);
             openReq.onupgradeneeded = (e) => {
               const db = (e.target as IDBOpenDBRequest).result;
-              if (!db.objectStoreNames.contains(STORE_APPLICATIONS)) {
-                db.createObjectStore(STORE_APPLICATIONS, { keyPath: 'id' });
-              }
+              createStores(db);
             };
             openReq.onsuccess = (e) => res((e.target as IDBOpenDBRequest).result);
             openReq.onerror = () => rej(openReq.error);
@@ -101,21 +112,47 @@ export async function getDb(): Promise<IDBDatabase> {
 
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
 
     request.onerror = (event) => {
+      clearBlockedTimer();
       console.error('IndexedDB error:', event);
-      reject(new Error('Failed to open local database'));
+      if (!timedOut) {
+        reject(new Error('Failed to open local database'));
+      }
+    };
+
+    request.onblocked = () => {
+      if (blockedTimer !== null || timedOut) return;
+      blockedTimer = setTimeout(() => {
+        timedOut = true;
+        blockedTimer = null;
+        reject(new Error(BLOCKED_ERROR_MSG));
+      }, 5000);
     };
 
     request.onsuccess = (event) => {
-      resolve((event.target as IDBOpenDBRequest).result);
+      clearBlockedTimer();
+      const db = (event.target as IDBOpenDBRequest).result;
+      if (timedOut) {
+        db.close();
+        return;
+      }
+      db.onversionchange = () => db.close();
+      resolve(db);
     };
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
-      if (!db.objectStoreNames.contains(STORE_APPLICATIONS)) {
-        db.createObjectStore(STORE_APPLICATIONS, { keyPath: 'id' });
-      }
+      createStores(db);
     };
   });
 }
@@ -123,10 +160,35 @@ export async function getDb(): Promise<IDBDatabase> {
 export function clearDb(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined') return resolve();
-    
+
     const request = indexedDB.deleteDatabase(DB_NAME);
-    request.onsuccess = () => resolve();
-    request.onerror = (e) => reject(e);
-    request.onblocked = () => resolve(); // sometimes delete is blocked if connections are open, resolve anyway for cleanup
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
+
+    request.onsuccess = () => {
+      clearBlockedTimer();
+      if (!timedOut) resolve();
+    };
+
+    request.onerror = (e) => {
+      clearBlockedTimer();
+      if (!timedOut) reject(e);
+    };
+
+    request.onblocked = () => {
+      if (blockedTimer !== null || timedOut) return;
+      blockedTimer = setTimeout(() => {
+        timedOut = true;
+        blockedTimer = null;
+        reject(new Error(BLOCKED_ERROR_MSG));
+      }, 5000);
+    };
   });
 }

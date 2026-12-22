@@ -421,16 +421,14 @@ export default function DashboardClient({ initialApplications, isLocal, timezone
             )}
           </div>
 
-          {!isLocal && (
-            <button
-              type="button"
-              disabled={applications.length === 0}
-              onClick={() => setIsArchiveOpen(true)}
-              className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Archive
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={applications.length === 0}
+            onClick={() => setIsArchiveOpen(true)}
+            className="btn-secondary min-h-[44px] px-4 rounded-ledger text-sm font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Archive
+          </button>
         </div>
       </div>
 
