@@ -26,6 +26,8 @@ import { Resume, Profile, AIModel, ApiKey } from '../../../lib/types';
 import { EXPORT_FIELDS, buildExportRows } from '../../../lib/utils/export-rows';
 import { resolveTryFirst, BYOK_PROVIDERS, PROVIDER_DISPLAY_NAMES, getProviderFromModel } from '../../../lib/ai/providers';
 
+type AiSettingsMutation = 'model' | 'provider' | 'saveKey' | 'deleteKey';
+
 export default function SettingsClient({ 
   initialProfile, 
   resumes: initialResumes,
@@ -47,7 +49,6 @@ export default function SettingsClient({
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(initialApiKeys || []);
   const [newKeyProvider, setNewKeyProvider] = useState('google');
   const [newApiKeyValue, setNewApiKeyValue] = useState('');
-  const [isSavingKey, setIsSavingKey] = useState(false);
   const [keyMessage, setKeyMessage] = useState({ text: '', type: '' });
   const [providerMessage, setProviderMessage] = useState({ text: '', type: '' });
   const [deleteKeyMessage, setDeleteKeyMessage] = useState({ text: '', type: '' });
@@ -60,24 +61,69 @@ export default function SettingsClient({
   const [exportMessage, setExportMessage] = useState<{ text: string; type: 'error' | '' }>({ text: '', type: '' });
   const [isExporting, setIsExporting] = useState(false);
 
+  const [aiModels, setAiModels] = useState<AIModel[]>([]);
+  const [preferredModel, setPreferredModel] = useState<string>("");
+  const [isLoadingModels, setIsLoadingModels] = useState(true);
+  const [pendingAiMutation, setPendingAiMutation] = useState<AiSettingsMutation | null>(null);
+  const [modelError, setModelError] = useState('');
+  const [modelRefreshError, setModelRefreshError] = useState('');
+  const modelStatusError = modelRefreshError || modelError;
+  const aiSettingsBusyRef = useRef(true);
+  const aiSettingsBusy = isLoadingModels || pendingAiMutation !== null;
+
+  const beginAiMutation = (mutation: AiSettingsMutation) => {
+    if (aiSettingsBusyRef.current) return false;
+    aiSettingsBusyRef.current = true;
+    setPendingAiMutation(mutation);
+    setModelError('');
+    return true;
+  };
+
+  const endAiMutation = () => {
+    aiSettingsBusyRef.current = false;
+    setPendingAiMutation(null);
+  };
+
+  async function refreshModels(signal?: AbortSignal) {
+    try {
+      const res = await fetch('/api/models', { signal });
+      if (!res.ok) throw new Error(`Model list request failed (${res.status})`);
+      const data = await res.json();
+      if (signal?.aborted) return;
+      setAiModels(data.data);
+      setPreferredModel(data.preferredModel);
+      setModelRefreshError('');
+    } catch (error) {
+      if (signal?.aborted) return;
+      console.error('Failed to fetch models', error);
+      setAiModels([]);
+      setPreferredModel('');
+      setModelRefreshError('Could not load the model list. Reload Settings to try again.');
+    }
+  }
+
   // Handlers for AI Providers
   const handleUpdatePreferredProvider = async (provider: string) => {
+    if (!beginAiMutation('provider')) return;
     const previous = preferredProvider;
     setPreferredProvider(provider);
     setProviderMessage({ text: '', type: '' });
-    const result = await updatePreferredProvider(provider);
-    if (result?.error) {
-      setPreferredProvider(previous);
-      setProviderMessage({ text: result.error, type: 'error' });
-    } else {
-      setProviderMessage({ text: 'Preferred provider updated!', type: 'success' });
-      const res = await fetch('/api/models');
-      if (res.ok) {
-        const data = await res.json();
-        setAiModels(data.data);
-        setPreferredModel(data.preferredModel);
+    try {
+      const result = await updatePreferredProvider(provider);
+      if (result?.error) {
+        setPreferredProvider(previous);
+        setProviderMessage({ text: result.error, type: 'error' });
+        return;
       }
+      setProviderMessage({ text: 'Preferred provider updated!', type: 'success' });
+      await refreshModels();
       router.refresh();
+    } catch (error) {
+      console.error('Failed to confirm preferred provider', error);
+      setPreferredProvider(previous);
+      setProviderMessage({ text: 'Could not confirm the preferred provider update.', type: 'error' });
+    } finally {
+      endAiMutation();
     }
   };
 
@@ -87,13 +133,15 @@ export default function SettingsClient({
       setKeyMessage({ text: 'API key cannot be empty.', type: 'error' });
       return;
     }
-    setIsSavingKey(true);
+    if (!beginAiMutation('saveKey')) return;
     setKeyMessage({ text: '', type: '' });
-    
-    const result = await saveApiKey(newKeyProvider, newApiKeyValue);
-    if (result.error) {
-      setKeyMessage({ text: result.error, type: 'error' });
-    } else {
+
+    try {
+      const result = await saveApiKey(newKeyProvider, newApiKeyValue);
+      if (result.error) {
+        setKeyMessage({ text: result.error, type: 'error' });
+        return;
+      }
       setKeyMessage({ text: 'API key saved successfully!', type: 'success' });
       setNewApiKeyValue('');
       // Optimistically update the list
@@ -108,21 +156,19 @@ export default function SettingsClient({
         newApiKeysList = [...apiKeys, newKeyEntry];
       }
       setApiKeys(newApiKeysList);
-      
-      const res = await fetch('/api/models');
-      if (res.ok) {
-        const data = await res.json();
-        setAiModels(data.data);
-        setPreferredModel(data.preferredModel);
-      }
-      
       setPreferredProvider(resolveTryFirst(preferredProvider, newApiKeysList.map(k => k.provider)));
+      await refreshModels();
       router.refresh();
+    } catch (error) {
+      console.error('Failed to confirm API key save', error);
+      setKeyMessage({ text: 'Could not confirm the API key save.', type: 'error' });
+    } finally {
+      endAiMutation();
     }
-    setIsSavingKey(false);
   };
 
   const handleDeleteApiKey = (provider: string) => {
+    if (aiSettingsBusyRef.current) return;
     setDeleteKeyMessage({ text: '', type: '' });
     const isLastKey = apiKeys.length === 1;
     let confirmMsg = `Are you sure you want to delete your ${PROVIDER_DISPLAY_NAMES[provider] || provider} API key?`;
@@ -134,29 +180,25 @@ export default function SettingsClient({
   };
 
   const executeDeleteApiKey = async (provider: string) => {
-    const result = await deleteApiKey(provider);
-    if (result.error) {
-      setDeleteKeyMessage({ text: result.error, type: 'error' });
-    } else {
+    if (!beginAiMutation('deleteKey')) return;
+    try {
+      const result = await deleteApiKey(provider);
+      if (result.error) {
+        setDeleteKeyMessage({ text: result.error, type: 'error' });
+        return;
+      }
       const newApiKeysList = apiKeys.filter(k => k.provider !== provider);
       setApiKeys(newApiKeysList);
-      
-      const res = await fetch('/api/models');
-      if (res.ok) {
-        const data = await res.json();
-        setAiModels(data.data);
-        setPreferredModel(data.preferredModel);
-      }
-      
       setPreferredProvider(resolveTryFirst(preferredProvider, newApiKeysList.map(k => k.provider)));
+      await refreshModels();
       router.refresh();
+    } catch (error) {
+      console.error('Failed to confirm API key deletion', error);
+      setDeleteKeyMessage({ text: 'Could not confirm the API key deletion.', type: 'error' });
+    } finally {
+      endAiMutation();
     }
   };
-
-  // AI Models State
-  const [aiModels, setAiModels] = useState<AIModel[]>([]);
-  const [preferredModel, setPreferredModel] = useState<string>("");
-  const [isLoadingModels, setIsLoadingModels] = useState(true);
 
   useEffect(() => {
     const handlePageShow = async (event: PageTransitionEvent) => {
@@ -176,21 +218,13 @@ export default function SettingsClient({
 
   useEffect(() => {
     setMounted(true);
-    const fetchModels = async () => {
-      try {
-        const res = await fetch('/api/models');
-        if (res.ok) {
-          const data = await res.json();
-          setAiModels(data.data);
-          setPreferredModel(data.preferredModel);
-        }
-      } catch (err) {
-        console.error("Failed to fetch models", err);
-      } finally {
-        setIsLoadingModels(false);
-      }
-    };
-    fetchModels();
+    const controller = new AbortController();
+    void refreshModels(controller.signal).finally(() => {
+      if (controller.signal.aborted) return;
+      aiSettingsBusyRef.current = false;
+      setIsLoadingModels(false);
+    });
+    return () => controller.abort();
   }, []);
 
   // Profile Form
@@ -333,15 +367,27 @@ export default function SettingsClient({
   };
 
   const handleModelChange = async (modelName: string) => {
-    setPreferredModel(modelName);
-    
-    // Update local state optimistic
-    setAiModels(prev => prev.map(m => ({ ...m, is_preferred: m.name === modelName })));
+    if (!beginAiMutation('model')) return;
 
     try {
-       await supabase.from('profiles').update({ preferred_model: modelName, preferred_provider: getProviderFromModel(modelName) }).eq('id', initialProfile.id);
-    } catch (e) {
-       console.error("Failed to save preferred model", e);
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ preferred_model: modelName, preferred_provider: getProviderFromModel(modelName) })
+        .eq('id', initialProfile.id)
+        .select('preferred_model, preferred_provider');
+
+      if (error) throw error;
+      if (data?.length !== 1) throw new Error('The preference update did not return exactly one profile row.');
+
+      const saved = data[0];
+      setPreferredModel(saved.preferred_model);
+      setAiModels(prev => prev.map(model => ({ ...model, is_preferred: model.name === saved.preferred_model })));
+      setPreferredProvider(resolveTryFirst(saved.preferred_provider, apiKeys.map(key => key.provider)));
+    } catch (error) {
+      console.error('Failed to confirm preferred model save', error);
+      setModelError('Could not confirm the preferred model save.');
+    } finally {
+      endAiMutation();
     }
   };
 
@@ -707,6 +753,7 @@ export default function SettingsClient({
                     variant="select"
                     id="active-provider"
                     value={preferredProvider || ''}
+                    disabled={aiSettingsBusy}
                     onChange={(e) => handleUpdatePreferredProvider(e.target.value)}
                   >
                     {apiKeys.map((k) => (
@@ -716,12 +763,12 @@ export default function SettingsClient({
                     ))}
                   </Field>
                 </div>
-                {providerMessage.text && (
+                {(providerMessage.text || pendingAiMutation === 'provider') && (
                   <p
                     role="status"
                     className={`mt-2 text-sm ${providerMessage.type === 'error' ? 'text-red-700 dark:text-red-400' : 'text-ink'}`}
                   >
-                    {providerMessage.text}
+                    {pendingAiMutation === 'provider' ? 'Saving preferred provider…' : providerMessage.text}
                   </p>
                 )}
               </SettingsRow>
@@ -755,8 +802,9 @@ export default function SettingsClient({
                     </div>
                     <button
                       type="button"
+                      disabled={aiSettingsBusy}
                       onClick={() => handleDeleteApiKey(key.provider)}
-                      className="min-h-[44px] sm:min-h-[36px] px-3 rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink"
+                      className="min-h-[44px] sm:min-h-[36px] px-3 rounded-ledger border border-red-700 dark:border-red-500 bg-transparent text-sm font-medium text-red-700 dark:text-red-400 hover:bg-row-hover focus-ink disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Delete
                     </button>
@@ -764,12 +812,12 @@ export default function SettingsClient({
                 ))}
               </div>
             )}
-            {deleteKeyMessage.text && (
+            {(deleteKeyMessage.text || pendingAiMutation === 'deleteKey') && (
               <p
                 role="status"
                 className={`mt-2 text-sm ${deleteKeyMessage.type === 'error' ? 'text-red-700 dark:text-red-400' : 'text-ink'}`}
               >
-                {deleteKeyMessage.text}
+                {pendingAiMutation === 'deleteKey' ? 'Deleting API key…' : deleteKeyMessage.text}
               </p>
             )}
           </SettingsRow>
@@ -836,9 +884,9 @@ export default function SettingsClient({
             >
               <SettingsSaveButton
                 type="submit"
-                disabled={isSavingKey || !newApiKeyValue.trim()}
+                disabled={aiSettingsBusy || !newApiKeyValue.trim()}
               >
-                {isSavingKey ? "Saving..." : "Save API key"}
+                {pendingAiMutation === 'saveKey' ? "Saving..." : "Save API key"}
               </SettingsSaveButton>
             </SettingsFooter>
           </form>
@@ -856,7 +904,7 @@ export default function SettingsClient({
           >
             {isLoadingModels ? (
               <p className="text-sm text-muted-ink">Loading models...</p>
-            ) : (
+            ) : aiModels.length > 0 && (
               <div role="radiogroup" aria-label="Preferred model">
                 {aiModels.map((model) => {
               const isBlocked = apiKeys.length === 0 && model.blocked_until && new Date(model.blocked_until) > new Date();
@@ -907,6 +955,7 @@ export default function SettingsClient({
                         id={`model-${model.name}`}
                         name="ai_model"
                         checked={isPreferred}
+                        disabled={aiSettingsBusy}
                         onChange={() => handleModelChange(model.name)}
                         className="mt-1 w-5 h-5 accent-ink"
                       />
@@ -949,6 +998,9 @@ export default function SettingsClient({
                 })}
               </div>
             )}
+            <p role="status" className={`mt-2 text-sm empty:mt-0 ${modelStatusError ? 'text-red-700 dark:text-red-400' : 'text-muted-ink'}`}>
+              {pendingAiMutation === 'model' ? 'Saving preferred model…' : modelStatusError}
+            </p>
           </SettingsRow>
         </SettingsGroup>
       </SettingsSection>
