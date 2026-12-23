@@ -5,6 +5,7 @@ import { CookieConsentBanner } from "../components/CookieConsentBanner";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { fraunces, jetbrainsMono } from "../lib/fonts";
+import { SITE_ORIGIN } from "../lib/site-url";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,8 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_ORIGIN),
   title: "Uppend",
-  description: "Track your job applications seamlessly",
 };
 
 export default function RootLayout({
