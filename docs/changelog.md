@@ -1,5 +1,13 @@
 # Uppend — Changelog
 
+## [2026-12-23]
+
+- **Merged `#68`**. Implementation `552abaf` merged and pushed as `46e2bbd14ad6791522897307cf1e355566fb211d`. Shared extraction and optional parallel matching now spend one of five lifetime credits at admission. BYOK stays isolated. The client preserves the request ID after ambiguous responses and displays the returned balance. Standalone matching is retired.
+- **VERIFIED**. The post-merge tree matched the reviewed implementation. Vitest passed 28 files and 359 tests. TypeScript, targeted ESLint, production build, diff and LF checks passed. GitHub recorded a successful Vercel Production-target deployment (`8778254224`) for the merge. Two sampled legacy generated URLs redirected anonymous requests to Vercel sign-in.
+- **Owner-confirmed**. The owner applied `20261223000000_ai_run_admission.sql` and reported zero invalid balances, a validated quota range and expected privileges. Local browser smoke passed. Production smoke passed after the temporary Vercel firewall denial was lifted. Vercel inspection showed `READY`, target `production`, and `/api/extract` `timeout: 300` seconds. GitHub supplied the separate commit evidence.
+- **Accepted trade-offs and rollback**. Admission spends the credit even if execution or delivery fails. Retrying an admitted ID cannot recover the earlier result. The shared provider count remains advisory. Preserve the schema and balances during rollback, and follow the [AI run rollback procedure](architecture.md#ai-run-deployment-and-rollback).
+- **UNVERIFIED**. Itemized smoke outcomes, an independent production-alias-to-commit check, and full legacy deployment protection. The sampled root redirects cover two generated deployment URLs.
+
 ## [2026-12-22]
 - Merged (`#43`, merge `2ed07c9`, branch `feat/local-archives-43b`, tip `1b34c9e`, date `2026-12-22`): Shipped Local Mode archives and migrate-on-signup (Merge B; no Supabase schema changes or new dependencies):
   - **IndexedDB v3 & Connection Lifecycle (`lib/local/db.ts`)**: Bumped `DB_VERSION` to `3`, exported `STORE_ARCHIVES = 'archives'` (`keyPath: 'id'`) and shared `createStores(db)` called from both `onupgradeneeded` handlers (`getDb` and `migrateLegacyDb`); added `db.onversionchange = () => db.close()` on open and 5000 ms `onblocked` timeout rejection (`"Local data is in use by another Uppend tab. Close other Uppend tabs and reload."`) in both `getDb` and `clearDb` (with `clearDb` resolving only on `onsuccess`).
