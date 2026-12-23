@@ -18,7 +18,6 @@ Built to solve a real problem from my own job search: manually re-typing job pos
     ![AI Fit Analysis](./docs/screenshots/ai_fit_analysis.png)
 *   **Review & save** — both results populate a single form; edit anything before saving.
 *   **Track the pipeline** — every saved application moves through statuses (Draft → Applied → Screening → Interview → Offer / Rejected / Withdrawn) on a dashboard you can search and filter.
-    ![Dashboard View](./docs/screenshots/dashboard.png)
 *   **Application archiving & restore** — snapshot applications (losslessly preserving `raw_jd`) into named archives in both cloud and Local Mode, optionally remove them from the active dashboard, and restore them later with automatic duplicate skipping.
 *   **Archive insights & filtering** — search, filter by status, sort columns, and inspect archive outcomes, milestones, sources, monthly activity, and tech stack on `/archives/[id]`.
 *   **Optional follow-up reminders** — set a "next action date" on any application, and a scheduled job emails you a reminder ahead of it. Leave it blank if you don't need a nudge.

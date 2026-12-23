@@ -1,7 +1,10 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import { ArrowLeft } from 'lucide-react';
 import { ThemeToggle } from '../../components/ThemeToggle';
+
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 export default function LegalLayout({
   children,

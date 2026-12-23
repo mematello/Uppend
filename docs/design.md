@@ -4,6 +4,14 @@
 
 ---
 
+## Public social card
+
+The homepage uses a static 1200 × 630 PNG at `public/images/uppend-social-v1.png`. The card combines the current U mark, Fraunces wordmark, and Geist descriptor on warm paper with a faint ruled grid. Chartreuse sits behind dark ink on the AI-powered label.
+
+Keep the mark, wordmark, and descriptor inside the centered 630 × 630 crop. Check both the wide and square versions at 160 pixels wide before approval. Keep contact details, application data, record IDs, and real screenshots out of the artwork. When the artwork changes, version the filename and update the homepage image metadata and alt text together.
+
+---
+
 ## 1. Identity (IMPLEMENTED)
 
 - **Concept**: *"Ledger meets terminal"* — a spreadsheet that grew a brain. Tactile, disciplined, utilitarian, calm.
