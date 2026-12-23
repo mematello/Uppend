@@ -28,7 +28,8 @@ export interface AiProvider {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     geminiSchema: any,
     modelName: string, 
-    content: string
+    content: string,
+    runSignal?: AbortSignal
   ): Promise<z.infer<T>>;
 
   /**
@@ -81,15 +82,16 @@ export class GoogleGeminiProvider implements AiProvider {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async generateStructured<T extends z.ZodTypeAny>(prompt: string, schema: T, geminiSchema: any, modelName: string, content: string): Promise<z.infer<T>> {
+  async generateStructured<T extends z.ZodTypeAny>(prompt: string, schema: T, geminiSchema: any, modelName: string, content: string, runSignal?: AbortSignal): Promise<z.infer<T>> {
     const controller = new AbortController();
+    const signal = runSignal ? AbortSignal.any([runSignal, controller.signal]) : controller.signal;
     const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
     try {
       const response = await this.ai.models.generateContent({
         model: modelName,
         contents: content,
         config: {
-          abortSignal: controller.signal,
+          abortSignal: signal,
           systemInstruction: prompt,
           responseMimeType: 'application/json',
           responseSchema: geminiSchema,
@@ -148,7 +150,7 @@ export class OpenAICompatibleProvider implements AiProvider {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async generateStructured<T extends z.ZodTypeAny>(prompt: string, schema: T, geminiSchema: any, modelName: string, content: string): Promise<z.infer<T>> {
+  async generateStructured<T extends z.ZodTypeAny>(prompt: string, schema: T, geminiSchema: any, modelName: string, content: string, runSignal?: AbortSignal): Promise<z.infer<T>> {
     // geminiSchema is already a JSON Schema structure (with uppercase types like 'OBJECT').
     // We pass it directly to our strict converter, bypassing zod-to-json-schema 
     // which fails silently (returning {}) due to the Zod 4.4.3 AST mismatch.
@@ -172,6 +174,7 @@ export class OpenAICompatibleProvider implements AiProvider {
     };
 
     const controller = new AbortController();
+    const signal = runSignal ? AbortSignal.any([runSignal, controller.signal]) : controller.signal;
     const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
     try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
@@ -181,7 +184,7 @@ export class OpenAICompatibleProvider implements AiProvider {
           'Authorization': `Bearer ${this.apiKey}`
         },
         body: JSON.stringify(body),
-        signal: controller.signal
+        signal
       });
 
       if (!response.ok) {

@@ -7,7 +7,6 @@ import * as provider from '../lib/ai/provider';
 import * as models from '../lib/ai/models';
 import * as alerting from '../lib/ai/alerting';
 import { POST as ExtractPOST } from '../app/api/extract/route';
-import { POST as MatchPOST } from '../app/api/match/route';
 
 // Synthetic environment for route tests
 process.env.BYOK_ENCRYPTION_KEY = '0000000000000000000000000000000000000000000000000000000000000000';
@@ -35,7 +34,7 @@ vi.mock('../lib/supabase/server', () => ({
       const chain: any = {};
       chain.select = vi.fn().mockReturnValue(chain);
       chain.eq = vi.fn().mockReturnValue(chain);
-      chain.single = vi.fn().mockImplementation(() => {
+      chain.maybeSingle = vi.fn().mockImplementation(() => {
         if (table === 'profiles') return Promise.resolve({ data: mockProfileData, error: null });
         if (table === 'users') return Promise.resolve({ data: { free_ai_uses_remaining: 10, has_accepted_terms: true }, error: null });
         return Promise.resolve({ data: null, error: null });
@@ -56,7 +55,7 @@ vi.mock('../lib/supabase/serviceClient', () => ({
       const chain: any = {};
       chain.select = vi.fn().mockReturnValue(chain);
       chain.eq = vi.fn().mockReturnValue(chain);
-      chain.single = vi.fn().mockImplementation(() => {
+      chain.maybeSingle = vi.fn().mockImplementation(() => {
         if (table === 'profiles') return Promise.resolve({ data: mockProfileData, error: null });
         return Promise.resolve({ data: null, error: null });
       });
@@ -338,7 +337,7 @@ describe('Provider generateStructured Timeout Helper', () => {
   });
 });
 
-describe('Route Fallback on Timeout (/api/extract and /api/match)', () => {
+describe('Route Fallback on Timeout (/api/extract)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockProfileData = { preferred_provider: 'google', preferred_model: null, free_ai_uses_remaining: 10 };
@@ -371,6 +370,7 @@ describe('Route Fallback on Timeout (/api/extract and /api/match)', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        requestId: '11111111-1111-4111-8111-111111111111',
         jobDescription: 'This is a long enough job description to pass validation requirements'
       })
     });
@@ -399,38 +399,41 @@ describe('Route Fallback on Timeout (/api/extract and /api/match)', () => {
     expect(calls[1][3]).toBe('gemini-3-flash-preview');
   });
 
-  it('/api/match falls back to the next model upon timeout', async () => {
+  it('Bundled matching falls back to the next model upon timeout', async () => {
     const timeoutErr = new DOMException('This operation was aborted', 'AbortError');
     const validMatch = {
       match_score: 88,
       fit_summary: 'Strong fit for the role.'
     };
 
-    const generateStructuredSpy = vi.fn()
-      .mockRejectedValueOnce(timeoutErr)
-      .mockResolvedValueOnce(validMatch);
+    const generateStructuredSpy = vi.fn(async (instruction: string, _schema, _providerSchema, model: string) => {
+      if (!instruction.includes('matching candidates')) return { role: 'Synthetic role' };
+      if (model === 'gemini-3.5-flash') throw timeoutErr;
+      return validMatch;
+    });
 
     vi.spyOn(provider, 'getProvider').mockImplementation(() => ({
       validateKey: vi.fn().mockResolvedValue(true),
       generateStructured: generateStructuredSpy,
     } as any));
 
-    const req = new Request('http://localhost/api/match', {
+    const req = new Request('http://localhost/api/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        requestId: '11111111-1111-4111-8111-111111111111',
         jobDescription: 'This is a long enough job description to pass validation requirements',
         resumeText: 'This is a long enough resume text to pass validation requirements'
       })
     });
 
-    const res = await MatchPOST(req);
+    const res = await ExtractPOST(req);
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(data.model_used).toBe('gemini-3-flash-preview');
+    expect(data.match.data.model_used).toBe('gemini-3-flash-preview');
 
-    const calls = generateStructuredSpy.mock.calls;
+    const calls = generateStructuredSpy.mock.calls.filter(call => call[0].includes('matching candidates'));
     expect(calls).toHaveLength(2);
     expect(calls[0][3]).toBe('gemini-3.5-flash');
     expect(calls[1][3]).toBe('gemini-3-flash-preview');

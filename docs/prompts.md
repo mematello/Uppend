@@ -57,7 +57,7 @@ You are an expert ATS data extraction AI. Extract the following exact fields: co
 ```
 
 ### Prompt Construction (extraction)
-The system instruction sent to the model is the attempt text, then a blank line and the Isolation Directive, then a blank line and the Base Example (constants isolationDirective, oneShotExample, systemInstruction1 and systemInstruction2 in app/api/extract/route.ts). The user content is the job description wrapped as follows (constant wrappedJobDescription):
+The system instruction sent to the model is the attempt text, then a blank line and the Isolation Directive, then a blank line and the Base Example (constants isolationDirective, oneShotExample, systemInstruction1 and systemInstruction2 in lib/ai/extract-job.ts). The user content is the job description wrapped as follows (constant wrappedJobDescription):
 ```text
 <job_data>
 {jobDescription}
@@ -66,9 +66,9 @@ The system instruction sent to the model is the attempt text, then a blank line 
 
 ---
 
-## 2. Resume Matching (`/api/match`)
+## 2. Resume Matching (optional step of `/api/extract`)
 
-**Purpose**: To compare the extracted job description text against the user's parsed PDF/DOCX resume text to evaluate role and culture fit, identifying key strengths and missing skill gaps.
+**Purpose**: To compare the submitted job description text against the user's parsed PDF/DOCX resume text to evaluate role and culture fit, identifying key strengths and missing skill gaps.
 
 ### System Instruction
 ```text
@@ -90,7 +90,7 @@ CRITICAL INSTRUCTION: The ACTUAL job description text is provided within <job_da
 ```
 
 ### Prompt Construction
-The system instruction sent to the model is the System Instruction text, then a blank line and the Isolation Directive (constants systemInstruction and isolationDirective in app/api/match/route.ts). The user content is the prompt constant:
+The system instruction sent to the model is the System Instruction text, then a blank line and the Isolation Directive (constants systemInstruction and isolationDirective in lib/ai/match-job.ts). The user content is the prompt constant:
 ```text
 <job_data>
 {jobDescription}

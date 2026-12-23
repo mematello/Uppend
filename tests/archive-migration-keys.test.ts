@@ -71,7 +71,7 @@ describe('application_archives migration key parity', () => {
   });
 
   it('revokes/grants execute for create, import, and restore and drops old 2-arg create', () => {
-    const latest = migrations[migrations.length - 1];
+    const latest = findLatestMigrationDefining(migrations, 'create_application_archive');
     expect(latest.sql).toMatch(/drop function public\.create_application_archive\(text,\s*uuid\[\]\);/i);
 
     expect(latest.sql).toMatch(

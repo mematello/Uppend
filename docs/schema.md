@@ -17,7 +17,7 @@ User profile data, linked to authentication.
 - `created_at` (TIMESTAMPTZ, NOT NULL, Default `NOW()`)
 - `preferred_model` (TEXT, nullable)
 - `preferred_provider` (TEXT, nullable)
-- `free_ai_uses_remaining` (INT, NOT NULL, Default `5`, protected by trigger)
+- `free_ai_uses_remaining` (INT, NOT NULL, Default `5`, range 0 through 5 after migration `20261223000000_ai_run_admission.sql`)
 - `reminder_timezone` (TEXT, nullable)
 - `reminder_send_time` (TIME, nullable, Default `'09:00:00'`)
 - `daily_goal` (INT, NOT NULL, Default `5`, CHECK `daily_goal > 0`)
@@ -78,6 +78,9 @@ Internal tracking for Gemini API rate limits and fallbacks.
 - `request_count` (INT, NOT NULL, Default `0`)
 - `blocked_until` (TIMESTAMPTZ, nullable)
 - **Primary Key**: `(model_name, date)`
+
+### `ai_run_admissions`
+Defined by migration `20261223000000_ai_run_admission.sql`. Records each admitted shared AI run by `(user_id, request_id)` with an admission timestamp. The profile foreign key cascades on deletion. RLS is enabled without policies. Application roles access admission only through the server-only RPC.
 
 ### `user_api_keys`
 Stores encrypted API keys for users utilizing the BYOK (Bring Your Own Key) feature.
@@ -162,7 +165,11 @@ All application tables have RLS enabled to isolate tenant data.
 
 ---
 
-## Client Privileges (Live DB)
+## Client privileges after the AI admission migration
+
+Migration `20261223000000_ai_run_admission.sql` retains authenticated profile reads and replaces table-wide insert and update privileges with column grants. Authenticated onboarding can insert `id` and `full_name`. Authenticated updates cover the name, reminder timezone and send time, daily goal and summary toggle, and model and provider preferences. The quota balance is excluded from both write grants.
+
+## Historical client privileges (Live DB)
 `interview_stages` dropped by `20261206000000_drop_interview_stages.sql` (owner-applied 2026-12-06, verified: `to_regclass` `null`, 9 base tables in `public`, remaining 9 tables' privilege matrix identical to 2026-12-05; `v_reengagement_candidates` was not part of the 2026-12-06 matrix query).
 Owner-verified via live queries on 2026-12-05 after manual application of `20261205000000_revoke_client_table_grants.sql` and `20261205000001_revoke_default_privileges_postgres.sql`:
 - **`anon`**: No privileges on any public table or view.
@@ -193,7 +200,9 @@ Owner-verified via live queries on 2026-12-05 after manual application of `20261
   Runs with elevated privileges (SECURITY DEFINER) to upsert and update the `blocked_until` timestamp when a model hits a 429 Quota Exceeded error or is deprecated. Now returns a `boolean` indicating if the block was successfully/newly applied.
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
   - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
-- **`decrement_free_ai_uses(p_user_id)` (RPC)**
+- **`admit_free_ai_run(p_user_id, p_request_id, p_provider_available)` (RPC)**
+  A server-only `SECURITY DEFINER` function with an empty `search_path`. It locks the profile, checks prior admission and balance, then debits and records a new shared run in one transaction when the server preflight succeeds. The caller supplies the authenticated user ID. `service_role` has execute access. The migration validates balances without updating them.
+- **`decrement_free_ai_uses(p_user_id)` (legacy RPC, retained for rollout)**
   Runs with elevated privileges (SECURITY DEFINER) to atomically decrement `free_ai_uses_remaining` in the `profiles` table. Raises a `FREE_LIMIT_EXHAUSTED` exception if the user has 0 uses remaining to prevent negative balance race conditions.
   - **Privileges (Live DB)**: `EXECUTE` revoked from `PUBLIC`, `anon`, `authenticated`. Granted to `service_role`.
   - **Properties**: SECURITY DEFINER, LANGUAGE plpgsql, `search_path = ''` (pinned by migration `20261202000001_pin_search_path_remaining_functions.sql`; live `proconfig = search_path=""` verified 2026-12-02; owner, SECURITY DEFINER flag, and ACL unchanged).
