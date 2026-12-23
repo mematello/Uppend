@@ -5,6 +5,10 @@
 *Last updated: 2026-12-23*
 
 ## 1. Confirmed working / shipped (Main branch)
+- **Privacy and landing footer contact (`#8`)**. The implementation shipped in `f4e4f3c60f1e2d589150310ef5ab20b5b6329c88`. Privacy section 5 and both landing footer email links point to `uppend.support@gmail.com`. The Privacy Last Updated date is December 23, 2026. The policy retains its draft notice. `uppend.noreply@gmail.com` remains reserved for automated system emails.
+  - **VERIFIED**. The merged tree matched the reviewed implementation. Vitest passed 28 files and 359 tests. GitHub's Vercel deployment record `8785285311` reports success for the merge. The public Privacy page served the updated contact link and date.
+  - **OWNER-CONFIRMED**. The implementation merge was pushed, production smoke testing passed, and the support mailbox successfully sent and received email.
+  - **UNVERIFIED**. Itemized production smoke results, full local Next.js runtime integration, real-device iOS Safari, independent production-alias mapping to the deployment SHA, and ongoing mailbox monitoring procedures.
 - **Settings model autosave (`#7`)**. Implementation `506d0eebbadf39b4da73b18ee5e10f1ed2b2a927`, merged and pushed as `9e45eb36a8c3fd5591dd13238590315053f003fe`. Settings keeps the displayed selection until the browser update returns exactly one profile row. A page-local guard serializes model, provider, and key mutations through the associated model-list refreshes. Failed initial loads and refreshes clear the choices and show inline feedback. No schema change.
   - **VERIFIED**. The merged tree matched the reviewed branch. Vitest passed 28 files and 359 tests. TypeScript, production build, diff, and LF checks passed. Targeted ESLint exited successfully with the existing unused-variable warning. The temporary synthetic Playwright fixture verified save failures, overlapping interactions, and recovery from model-list refresh failures. GitHub's Vercel deployment record `8779403211` reports success for the merge.
   - **Owner-confirmed**. Production smoke testing passed.
@@ -84,7 +88,6 @@
 - **Editor format-on-save dirty-tree hazard**: After the `#65` push, `SettingsClient.tsx` showed as modified (100 insertions, 103 deletions, whitespace and formatting only, no token changes; `LastWriteTime` `2026-12-10 11:54:39`; cause inferred as an editor formatter, not verified); restored with `Remove-Item` and `git -c core.autocrlf=false checkout --`; the first docs agent run stopped at Step A on the dirty tree (second occurrence after 2026-12-07 `models.ts` and `byok-routing.test.ts`). Check `git status -sb` before branching.
 - **Smoke-test and device-pass checklists were never itemised (UNVERIFIED)**: Owner reports Sessions 28–35 device passes and production smoke tests complete, without itemised checklists.
 - **Pre-merge build exit 1 on the branch tip (`next/font/google` fetch, not reproduced)**: During the pre-merge gate on `redesign/modals-states` (`6bcb9ef`), `npm run build` exited 1 once with `next/font/google` resolve errors for JetBrains Mono (`"next/font/google queries have exactly one entry"`, `module-not-found`); the same tree built with exit 0 in the post-merge gate.
-- **Privacy section 5 gives no contact method**: the copy says to contact us without an address or link; needs owner/legal approval, not part of the redesign branch.
 - **Privacy section 1 renders backticks around `raw_jd` literally**: copy issue, left unchanged; needs approval to fix.
 - **`has_accepted_terms` appears only in test mocks**: tests/byok-routing.test.ts and tests/provider-timeout.test.ts mock `users` rows with it; no migration (Select-String over supabase/migrations returned no match) and schema.md does not list it. Decide whether to drop it from the mocks.
 - **Legal header adds the ThemeToggle client component**: /terms and /privacy First Load JS 128 kB to 129 kB.
@@ -156,6 +159,7 @@
 
 ## 4. Future plans (not yet scoped)
 
+- **Landing cookie banner follow-up candidate**. The desktop banner can cover the landing footer's Privacy link until dismissed. The `#8` browser fixture observed the overlap with both the new footer copy and the checkpoint footer copy.
 - **`#7` follow-up candidates**. Review the separate `/new` model handler, which still discards the Supabase preference update result. Consider adding permanent Settings browser regression coverage using the existing Playwright dependency and a synthetic loopback backend. The release fixture remains temporary.
 - **JD URL-fetching**: Large feature to fetch job descriptions directly from posting URLs (touches Protected AI Routes).
 - **Non-tech job seeker generalization**: Broaden platform scope for non-tech job seekers (touches `applications.tech_stack` schema and AI prompts).
