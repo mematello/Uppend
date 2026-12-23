@@ -1306,3 +1306,11 @@
   - Accepted trade-offs: If a `201` import response is lost in transit, retrying migration can create a duplicate server archive (`import_application_archive` has no idempotency key); local restore trims `company_name` and `role` (SQL `restore_application_archive` trim parity is `UNVERIFIED`).
   - Rollback: `git revert -m 1 2ed07c9`.
   - Schema change: None.
+
+## [2026-12-23] Free AI quota admission (`#68`)
+
+- **Decision.** Keep five lifetime free credits. A shared extraction run uses one credit for extraction and optional resume matching. The combined route starts the two operations in parallel after the admission RPC records the request ID and debit in one transaction. BYOK remains isolated from shared admission and telemetry. The standalone matching route is retired.
+- **Reasoning.** Server-side orchestration preserves one-credit billing for a paired run and makes its admission independent of browser scheduling. The per-user admission record makes last-credit races and same-ID retries deterministic. The profile column grants protect initial credits while allowing onboarding and ordinary Settings edits.
+- **Accepted trade-offs.** The credit is spent at admission even when execution or delivery fails. No automatic refunds or result cache. A retry of an admitted ID avoids another debit or provider call but cannot recover the result. Uncertain retry state lives in the open page. Shared model counters measure validated results and remain advisory. The 255-second application budget can end a fallback chain before all models run.
+- **Verification.** Implementation `552abaf` was merged and pushed as `46e2bbd14ad6791522897307cf1e355566fb211d`. The post-merge suite passed 28 files and 359 tests. The owner confirmed the hosted migration, privilege checks, and local and production smoke tests. GitHub independently linked the successful deployment to the merge, and the owner-supplied Vercel inspection confirmed the hosted timeout of 300 seconds. Full legacy deployment protection remains **UNVERIFIED**.
+- **Rollback.** Pause both AI POSTs and use a hardened build with `UPPEND_AI_RUNS_PAUSED=1`. Keep the migration, balances and admission records. Restore a pre-cutover build only with both AI paths blocked across all reachable URLs. See the [AI run deployment and rollback procedure](architecture.md#ai-run-deployment-and-rollback).

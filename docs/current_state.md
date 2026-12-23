@@ -2,9 +2,13 @@
 
 *This file is the single source of truth for "what's true right now." It is rewritten in place at the close of every session — not appended to. Resolved items are removed here and folded into changelog.md / decisions.md instead. See architecture.md / decisions.md / schema.md / changelog.md for anything not called out below as recently changed.*
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
 
 ## 1. Confirmed working / shipped (Main branch)
+- **Free AI quota hardening (`#68`)**. Implementation `552abaf`, merged and pushed as `46e2bbd14ad6791522897307cf1e355566fb211d`. Five lifetime credits cover extraction runs, each with optional parallel resume matching. Shared calls require an atomic debit before provider execution. Repeating an admitted request ID uses no additional credit. BYOK stays isolated and standalone matching returns HTTP 410.
+  - **VERIFIED**. The post-merge suite passed with 28 files and 359 tests, and TypeScript, targeted ESLint, build, diff and LF checks passed. GitHub's production-target Vercel deployment record `8778254224` ties the deployment to `46e2bbd14ad6791522897307cf1e355566fb211d`. Anonymous root requests to the two preceding generated deployment URLs redirected to Vercel sign-in.
+  - **Owner-confirmed**. The owner applied `20261223000000_ai_run_admission.sql` and verified hosted balances, constraints, grants and RPC permissions. Local browser smoke passed, and production smoke passed after the temporary firewall denial was lifted. The Vercel inspection JSON showed `READY`, target `production` and `/api/extract` with `timeout: 300` seconds, runtime `nodejs24.x`, region `hnd1` and memory `2048 MB`. GitHub supplied the separate commit evidence.
+  - **UNVERIFIED**. Itemized browser results, an independent production-alias-to-commit check, and full legacy deployment protection, including aliases, previews and exceptions. The two anonymous root redirects are sample observations.
 - **Local Mode archives & migrate-on-signup — Merge B (issue `#43`, merge `2ed07c9`, branch `feat/local-archives-43b`, tip `1b34c9e`, date `2026-12-22`)**: Completed `#43` with no Supabase schema changes or new dependencies:
   - IndexedDB `DB_VERSION = 3` (`lib/local/db.ts`) with `STORE_ARCHIVES = 'archives'`, shared `createStores(db)` in both `onupgradeneeded` handlers, `db.onversionchange = () => db.close()`, and 5000 ms `onblocked` timeout errors in `getDb` and `clearDb` (`clearDb` resolves only on `onsuccess`).
   - Pure helpers (`lib/utils/local-archive.ts`) enforcing `LOCAL_ARCHIVE_LIMITS` (`50` archives, `1000` items, `3,670,016` bytes / 3.5 MiB body cap, `26,214,400` bytes / 25 MiB total cap), sanitization (`archiveImportSchema` parity), prepare, restore planning, import response classification, import payload preparation, and selective migration cleanup; IndexedDB adapter (`lib/local/archives.ts`) with atomic single-transaction create-and-remove and restore.
@@ -47,7 +51,7 @@
 - **Per-Call Provider Timeouts (merge de8f0ce)**: Per-call provider timeouts in `lib/ai/provider.ts` (45s timeout via AbortController + setTimeout) and error classification in `parseProviderError` in `lib/ai/models.ts`. Fallback loop advances on timeout/network error without retrying the same model. Pushed to `origin/main` in Session 27.
 - **DB Privilege Lockdown (merge 0752ba9)**: Sensitive RPC functions restricted to `service_role`, `v_reengagement_candidates` view secured from anon/authenticated access. Supabase advisor scan confirmed `auth_users_exposed` resolved.
 - **BYOK Stage 1 & 2 Multi-Provider Support**: Fallback chain supports custom keys for Google and Groq; Settings allows managing keys per provider; `/api/models` restricts available models to configured providers; BYOK failures do not exhaust shared pool or trigger operator alerts.
-- **Vitest Test Suite**: 26 files / 333 tests passing (`npm test`), validating provider routing, error classification, fallback mechanisms with mocks, ledger formatting/sort helpers, `resolveExtractedSource`, `resolveBackNavigation`, `messageTone`, `getDropzoneState`, `dashboard-columns`, archive helpers/schemas/routes/data-source/migration-key parity/insights/local-archives, `applications/migrate` route, and `safeExternalUrl`.
+- **Vitest Test Suite**: 28 files / 359 tests passed on the `#68` merge. Coverage includes AI run admission and client retries, BYOK routing and timeout fallback, dashboard and archive behavior, application migration, auth handling, and utility functions.
 - **Privacy Policy**: Discloses Google and Groq as processors, links their terms, and details free-tier data usage for the shared AI pool.
 - **Email & Streak Architecture**: Automated streak tracking, at-risk/loss notifications, 14-day inactivity re-engagement flow via action tokens, and Gmail SMTP delivery.
 
@@ -130,7 +134,6 @@
 ## 3. Next steps, priority order
 
 1. **Security hardening follow-ups (from `#66`)**:
-   - `#68`: Quota hardening.
    - `#69`: Storage hardening.
    - `#71`: Cron, email, and export hardening.
    - `#70`: Nodemailer.

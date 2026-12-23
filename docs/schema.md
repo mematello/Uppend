@@ -169,6 +169,8 @@ All application tables have RLS enabled to isolate tenant data.
 
 Migration `20261223000000_ai_run_admission.sql` retains authenticated profile reads and replaces table-wide insert and update privileges with column grants. Authenticated onboarding can insert `id` and `full_name`. Authenticated updates cover the name, reminder timezone and send time, daily goal and summary toggle, and model and provider preferences. The quota balance is excluded from both write grants.
 
+**Hosted verification, owner-confirmed on 2026-12-23.** The owner applied the migration manually and reported zero invalid balances, a validated `0–5` range constraint, the expected profile column grants, and enabled RLS. Application roles have no direct access to `ai_run_admissions`. Only `service_role` among application roles can execute `admit_free_ai_run` and `decrement_free_ai_uses`. The admission RPC is owned by `postgres`, has an empty pinned `search_path`, and the ACL check returned zero unexpected rows. The synthetic PostgreSQL suite separately verified onboarding, quota write denials, cross-user RLS, last-credit concurrency, retry handling, and legacy debit compatibility.
+
 ## Historical client privileges (Live DB)
 `interview_stages` dropped by `20261206000000_drop_interview_stages.sql` (owner-applied 2026-12-06, verified: `to_regclass` `null`, 9 base tables in `public`, remaining 9 tables' privilege matrix identical to 2026-12-05; `v_reengagement_candidates` was not part of the 2026-12-06 matrix query).
 Owner-verified via live queries on 2026-12-05 after manual application of `20261205000000_revoke_client_table_grants.sql` and `20261205000001_revoke_default_privileges_postgres.sql`:
