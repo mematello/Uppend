@@ -173,22 +173,24 @@ export function getProviderPrefix(modelName: string): string {
   return modelName.includes(':') ? modelName.split(':')[0] : 'google';
 }
 
+export async function recordValidatedModelUsage(modelName: string): Promise<void> {
+  try {
+    const { error } = await createServiceClient()
+      .rpc('increment_model_usage', { p_model_name: modelName })
+      .abortSignal(AbortSignal.timeout(3_000));
+    if (error) throw error;
+  } catch (error) {
+    console.error('[AI Models] Failed to record validated model usage:', error);
+  }
+}
+
 export async function getAvailableModel(
-  userId: string, 
+  preferredModel: string | undefined,
   excludeModels: string[] = [], 
   requestedModel?: string,
   byokProviders?: string[]
 ) {
-  const supabase = createServiceClient();
-
-  // 1. Fetch user's preferred model
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('preferred_model')
-    .eq('id', userId)
-    .single();
-
-  const preferredModelName = profile?.preferred_model || AI_MODELS[0].name;
+  const preferredModelName = preferredModel || AI_MODELS[0].name;
 
   // 2. Reorder candidate models: preferred model first, then remaining
   let candidateModels = AI_MODELS.filter(m => !excludeModels.includes(m.name));
@@ -209,6 +211,7 @@ export async function getAvailableModel(
       }
     }
   } else {
+    candidateModels = candidateModels.filter(m => getProviderPrefix(m.name) !== 'groq' || Boolean(process.env.GROQ_API_KEY));
     orderedModels = [
       ...candidateModels.filter(m => m.name === preferredModelName),
       ...candidateModels.filter(m => m.name !== preferredModelName)
@@ -236,10 +239,11 @@ export async function getAvailableModel(
 
   // 4. Server Key Path: Enforce global rate limits via ai_model_usage table.
   const today = new Date().toISOString().split('T')[0];
-  const { data: usageData } = await supabase
+  const { data: usageData, error } = await createServiceClient()
     .from('ai_model_usage')
     .select('*')
     .eq('date', today);
+  if (error) throw error;
 
   const usageMap = new Map();
   if (usageData) {
@@ -248,16 +252,15 @@ export async function getAvailableModel(
     }
   }
 
-  if (requestedModel && !excludeModels.includes(requestedModel)) {
-    const modelConfig = AI_MODELS.find(m => m.name === requestedModel);
-    const trackingName = modelConfig?.sharedQuotaKey || requestedModel;
+  const requestedConfig = candidateModels.find(m => m.name === requestedModel);
+  if (requestedConfig) {
+    const trackingName = requestedConfig.sharedQuotaKey || requestedConfig.name;
     const usage = usageMap.get(trackingName);
     const isBlocked = usage?.blocked_until && new Date(usage.blocked_until) > new Date();
-    const limit = modelConfig?.dailyLimit ?? 1500;
-    const isExhausted = usage && usage.request_count >= limit;
+    const isExhausted = usage && usage.request_count >= requestedConfig.dailyLimit;
 
     if (!isBlocked && !isExhausted) {
-      return { name: requestedModel, trackingName };
+      return { name: requestedConfig.name, trackingName };
     }
   }
 

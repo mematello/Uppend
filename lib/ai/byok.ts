@@ -12,23 +12,24 @@ export interface ByokState {
   hasCustomKey: boolean;
   keysByProvider: Record<string, EncryptedKey>;
   orderedProviders: string[];
-  freeAiUses: number;
+  preferredModel: string | undefined;
 }
 
 export async function resolveByokState(supabase: SupabaseClient, userId: string): Promise<ByokState> {
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('preferred_provider, free_ai_uses_remaining')
+    .select('preferred_provider, preferred_model')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
+  if (profileError) throw profileError;
 
   const preferredProvider = profile?.preferred_provider || null;
-  const freeAiUses = profile?.free_ai_uses_remaining ?? 0;
 
-  const { data: keysData } = await supabase
+  const { data: keysData, error: keysError } = await supabase
     .from('user_api_keys')
     .select('provider, encrypted_key, iv, auth_tag')
     .eq('user_id', userId);
+  if (keysError) throw keysError;
 
   const keysByProvider: Record<string, EncryptedKey> = {};
   if (keysData) {
@@ -65,7 +66,7 @@ export async function resolveByokState(supabase: SupabaseClient, userId: string)
     hasCustomKey,
     keysByProvider,
     orderedProviders,
-    freeAiUses
+    preferredModel: profile?.preferred_model || undefined
   };
 }
 

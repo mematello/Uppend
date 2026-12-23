@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { POST as ExtractPOST } from '../app/api/extract/route';
-import { POST as MatchPOST } from '../app/api/match/route';
 import * as alerting from '../lib/ai/alerting';
 import * as provider from '../lib/ai/provider';
 import * as models from '../lib/ai/models';
@@ -25,6 +24,10 @@ let mockProfileData: any = { preferred_provider: 'google', preferred_model: null
 let mockKeyData: any = [{ provider: 'google', encrypted_key: 'encrypted', iv: 'iv', auth_tag: 'tag' }];
 let mockUsageData: any = [];
 let getAvailableModelSpy: any = null;
+const sharedRpc = vi.fn(async (name: string) => ({
+  data: name === 'admit_free_ai_run' ? { outcome: 'admitted', remaining: 4 } : true,
+  error: null,
+}));
 
 // Mock Supabase Server Client
 vi.mock('../lib/supabase/server', () => {
@@ -40,7 +43,7 @@ vi.mock('../lib/supabase/server', () => {
         const chain: any = {};
         chain.select = vi.fn().mockReturnValue(chain);
         chain.eq = vi.fn().mockReturnValue(chain);
-        chain.single = vi.fn().mockImplementation(() => {
+        chain.maybeSingle = vi.fn().mockImplementation(() => {
           if (table === 'profiles') return Promise.resolve({ data: mockProfileData, error: null });
           if (table === 'users') return Promise.resolve({ data: { free_ai_uses_remaining: 10, has_accepted_terms: true }, error: null });
           return Promise.resolve({ data: null, error: null });
@@ -63,14 +66,17 @@ vi.mock('../lib/supabase/serviceClient', () => {
         const chain: any = {};
         chain.select = vi.fn().mockReturnValue(chain);
         chain.eq = vi.fn().mockReturnValue(chain);
-        chain.single = vi.fn().mockImplementation(() => {
+        chain.maybeSingle = vi.fn().mockImplementation(() => {
           if (table === 'profiles') return Promise.resolve({ data: mockProfileData, error: null });
           return Promise.resolve({ data: null, error: null });
         });
         chain.then = (resolve: any) => resolve({ data: mockUsageData, error: null });
         return chain;
       }),
-      rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
+      rpc: (name: string) => {
+        const response = sharedRpc(name);
+        return Object.assign(response, { abortSignal: () => response });
+      },
     })
   };
 });
@@ -113,7 +119,7 @@ describe('BYOK Chain Provider Scope', () => {
     return new Request('http://localhost/api/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ requestId: '11111111-1111-4111-8111-111111111111', ...body }),
     });
   };
 
@@ -254,27 +260,24 @@ describe('BYOK Chain Provider Scope', () => {
     expect(alerting.checkAndRecordExhaustion).toHaveBeenCalled();
   });
 
-  it('Case 5: Match route covered', async () => {
-    mockProfileData = { preferred_provider: 'google', preferred_model: null, free_ai_uses_remaining: 10 };
-    mockKeyData = [{ provider: 'google', encrypted_key: 'encrypted', iv: 'iv', auth_tag: 'tag' }];
-    
-    vi.spyOn(provider, 'getProvider').mockImplementation((providerName) => ({
-      validateKey: vi.fn().mockResolvedValue(true),
-      generateStructured: vi.fn().mockRejectedValue({ status: 429, message: 'Quota exceeded' }),
-    }));
-
-    const req = new Request('http://localhost/api/match', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobDescription: 'This is a long enough job description to pass validation', resumeText: 'This is a long enough resume text to pass validation', model: 'gemini-3.5-flash' }),
+  it('Case 5: BYOK matching in the combined route stays isolated on failure', async () => {
+    const generateStructured = vi.fn(async (instruction: string) => {
+      if (instruction.includes('matching candidates')) throw { status: 429, message: 'Quota exceeded' };
+      return { role: 'Synthetic role' };
     });
-    
-    const res = await MatchPOST(req);
-    const data = await res.json();
+    vi.spyOn(provider, 'getProvider').mockReturnValue({
+      validateKey: vi.fn().mockResolvedValue(true),
+      generateStructured,
+    } as any);
 
-    expect(res.status).toBe(429);
-    expect(data.error).toBe('all_models_exhausted');
-    expect(data.byok).toBe(true);
+    const res = await ExtractPOST(createMockRequest({
+      jobDescription: 'This is a long enough job description to pass validation',
+      resumeText: 'This is a long enough resume text to pass validation',
+    }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.match).toMatchObject({ status: 429, data: { error: 'all_models_exhausted', byok: true } });
+    expect(sharedRpc).not.toHaveBeenCalled();
     expect(alerting.checkAndRecordExhaustion).not.toHaveBeenCalled();
   });
 
@@ -443,6 +446,7 @@ describe('BYOK Chain Provider Scope', () => {
     
     const res = await ExtractPOST(req);
     expect(res.status).toBe(200);
+    expect(sharedRpc).not.toHaveBeenCalled();
   });
 
   it('Case 12: both keys with Google 429 -> Groq', async () => {
@@ -746,6 +750,7 @@ describe('BYOK Chain Provider Scope', () => {
 
     let req = createMockRequest({ jobDescription: 'This is a long enough job description to pass validation' });
     await ExtractPOST(req);
+    expect(sharedRpc).not.toHaveBeenCalled();
     expect(alerting.checkAndRecordExhaustion).not.toHaveBeenCalled();
 
     // Both-key
@@ -756,6 +761,7 @@ describe('BYOK Chain Provider Scope', () => {
     
     req = createMockRequest({ jobDescription: 'This is a long enough job description to pass validation' });
     await ExtractPOST(req);
+    expect(sharedRpc).not.toHaveBeenCalled();
     expect(alerting.checkAndRecordExhaustion).not.toHaveBeenCalled();
   });
 

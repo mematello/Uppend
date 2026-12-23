@@ -17,6 +17,7 @@ import UnsavedChangesModal from "../../../components/UnsavedChangesModal";
 
 import { AIModel } from "../../../lib/types";
 import { getProviderFromModel } from "../../../lib/ai/providers";
+import { getAiRunRetry, postAiRun, type PendingAiRun } from "../../../lib/ai/client-run";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { Panel } from "../../../components/ui/Panel";
 import { Button } from "../../../components/ui/Button";
@@ -81,6 +82,8 @@ export default function NewApplicationPage() {
   const [freeUses, setFreeUses] = useState<number | null>(null);
   const [limitExhausted, setLimitExhausted] = useState(false);
   const isSubmittingRef = useRef(false);
+  const [pendingAiRun, setPendingAiRun] = useState<PendingAiRun | null>(null);
+  const retryRun = getAiRunRetry(pendingAiRun, jobDescription);
 
   useEffect(() => {
     const fetchResumes = async () => {
@@ -194,104 +197,57 @@ export default function NewApplicationPage() {
     setLimitExhausted(false);
 
     const currentResume = resumes.find(r => r.is_current);
-    const hasResumeToMatch = Boolean(currentResume && currentResume.extracted_text);
+    const selectedModel = activeModelName || preferredModel || "gemini-3.5-flash";
+    const runInput = retryRun?.input ?? { jobDescription, resumeText: currentResume?.extracted_text, model: selectedModel };
+    const hasResumeToMatch = Boolean(runInput.resumeText);
 
     if (hasResumeToMatch) {
       setIsMatching(true);
     }
 
-    const selectedModel = activeModelName || preferredModel || "gemini-3.5-flash";
-
-    // 1. Prepare Extract Promise
-    const extractPromise = fetch("/api/extract", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobDescription, model: selectedModel }),
-    }).then(async (res) => {
-      let data: Record<string, unknown> = {};
-      try {
-        const text = await res.text();
-        data = JSON.parse(text);
-      } catch {
-        data = { error: res.statusText || `Server returned status ${res.status}` };
-      }
-      return { ok: res.ok, status: res.status, data };
-    });
-
-    // 2. Prepare Match Promise (runs in parallel if candidate resume exists)
-    const matchPromise = hasResumeToMatch
-      ? fetch("/api/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            jobDescription,
-            resumeText: currentResume!.extracted_text,
-            model: selectedModel,
-          }),
-        }).then(async (res) => {
-          let data: Record<string, unknown> = {};
-          try {
-            const text = await res.text();
-            data = JSON.parse(text);
-          } catch {
-            data = { error: res.statusText || `Match server status ${res.status}` };
-          }
-          return { ok: res.ok, status: res.status, data };
-        })
-      : Promise.resolve(null);
+    let creditConsumed = false;
+    let creditUncertain = false;
+    let duplicateRun = false;
 
     try {
-      const [extractResult, matchResult] = await Promise.allSettled([extractPromise, matchPromise]);
+      const { response, data: extractData, pending, confirmedByok } = await postAiRun(runInput, retryRun);
+      setPendingAiRun(pending);
+      // A BYOK retry can return a usable result while an earlier shared debit remains unconfirmed.
+      creditUncertain = pending !== null && !confirmedByok;
+      if (creditUncertain || !response || !extractData) throw new Error('AI run response unavailable');
+      if (typeof extractData.credit?.remaining === 'number') {
+        setHasCustomKey(false);
+        setFreeUses(extractData.credit.remaining);
+      } else if (response.ok) {
+        setHasCustomKey(true);
+      }
+      creditConsumed = extractData.credit?.consumed === true;
+      duplicateRun = extractData.error === 'AI_RUN_ALREADY_ADMITTED';
 
-      setIsExtracting(false);
-      setIsMatching(false);
-
-      // Handle Extract outcome
-      if (extractResult.status === 'rejected' || !extractResult.value?.ok) {
-        const resObj = extractResult.status === 'fulfilled' ? extractResult.value : null;
-        const data = resObj?.data || {};
-        const status = resObj?.status || 500;
-
-        const rawErrorMsg = data.message || data.error || `Extraction failed (${status})`;
+      if (!response.ok) {
+        const rawErrorMsg = extractData.message || extractData.error || "Extraction failed.";
         let errorMsg = typeof rawErrorMsg === 'string' ? rawErrorMsg : JSON.stringify(rawErrorMsg);
-
-        if (data.error === 'FREE_LIMIT_EXHAUSTED' || errorMsg === 'FREE_LIMIT_EXHAUSTED') {
+        if (extractData.error === 'FREE_LIMIT_EXHAUSTED') {
           errorMsg = 'FREE_LIMIT_EXHAUSTED';
-        } else if (status === 429 && !data.byok) {
-          const min = Math.ceil(((data.retryAfterSeconds as number) || 60) / 60);
-          errorMsg = `All AI models are currently at capacity. Please try again after ${min} minute${min !== 1 ? 's' : ''}.`;
-        } else if (status === 503 || data.error === 'service_unavailable') {
-          errorMsg = (data.message as string) || "The AI model is currently experiencing high demand. Please try again in a few moments.";
+        } else if (response.status === 429 && !extractData.byok) {
+          const minutes = Math.ceil((extractData.retryAfterSeconds || 60) / 60);
+          errorMsg = "All AI models are currently at capacity. Please try again after " + minutes
+            + (minutes === 1 ? " minute." : " minutes.");
         }
         throw new Error(errorMsg);
       }
 
-      const extractData = extractResult.value.data;
-      const extractModelUsed = extractData.model_used as string;
+      const extractModelUsed = extractData.model_used;
+      const extracted = extractData.data || {};
 
-      const extracted = (extractData.data || extractData) as Record<string, unknown>;
-
-      // Handle Match outcome
-      let matchSuccess = false;
-      let matchErrorType: string | null = null;
-      let matchByokMessage: string | null = null;
-      let matchedData: Record<string, unknown> | null = null;
-      let matchModelUsed: string | null = null;
-
-      if (hasResumeToMatch && matchResult && matchResult.status === 'fulfilled' && matchResult.value) {
-        const mRes = matchResult.value;
-        matchModelUsed = (mRes.data?.model_used as string) || null;
-
-        if (mRes.ok && mRes.data?.data) {
-          matchSuccess = true;
-          matchedData = mRes.data.data as Record<string, unknown>;
-        } else {
-          matchErrorType = mRes.status === 429 ? '429' : (mRes.status === 503 || mRes.data?.error === 'service_unavailable' ? '503' : 'other');
-          if (mRes.data?.byok) {
-            matchByokMessage = (mRes.data?.message as string) ?? null;
-          }
-        }
-      }
+      const match = extractData.match;
+      const matchedData = match?.ok ? match.data.data : undefined;
+      const matchSuccess = Boolean(matchedData);
+      const matchModelUsed = match?.data.model_used;
+      const matchErrorType = match?.status;
+      const matchMessage = match?.data?.byok
+        ? match.data.message
+        : (match?.status === 422 || match?.status === 504 ? match.data?.error : null);
 
       // Track active model based on extraction model used
       if (extractModelUsed) {
@@ -379,11 +335,11 @@ export default function NewApplicationPage() {
           } else {
             setToast({ message: "Extraction & Match Analysis complete!", type: 'success' });
           }
-        } else if (matchByokMessage) {
-          setToast({ message: `Extraction complete! (Match error: ${matchByokMessage})`, type: 'error' });
-        } else if (matchErrorType === '429') {
+        } else if (matchMessage) {
+          setToast({ message: `Extraction complete! (Match error: ${matchMessage})`, type: 'error' });
+        } else if (matchErrorType === 429) {
           setToast({ message: "Extraction complete! (AI models at capacity for match analysis)", type: 'error' });
-        } else if (matchErrorType === '503') {
+        } else if (matchErrorType === 503) {
           setToast({ message: "Extraction complete! (AI models under high demand for match analysis)", type: 'error' });
         } else {
           setToast({ message: "Extraction complete! (Match analysis failed)", type: 'error' });
@@ -398,16 +354,30 @@ export default function NewApplicationPage() {
         }
       }
 
-      if (!hasCustomKey && freeUses !== null && freeUses > 0) {
-        setFreeUses(prev => (prev ? prev - 1 : 0));
-      }
-
     } catch (err: unknown) {
       const msg = (err as Error).message;
       if (msg === 'FREE_LIMIT_EXHAUSTED') {
         setLimitExhausted(true);
+      } else if (creditUncertain) {
+        setToast({
+          message: "The run's result could not be confirmed. It may have used a credit. Retry the same AI run to check it.",
+          type: 'error',
+        });
+        setFreeUses(null);
+        if (user) {
+          try {
+            const { data: profile } = await createClient().from('profiles')
+              .select('free_ai_uses_remaining').eq('id', user.id).maybeSingle();
+            if (profile) setFreeUses(profile.free_ai_uses_remaining);
+          } catch (error) {
+            console.error("Failed to refresh remaining AI credits", error);
+          }
+        }
       } else {
-        setToast({ message: msg, type: 'error' });
+        setToast({
+          message: creditConsumed && !duplicateRun ? msg + " This run used one free AI credit." : msg,
+          type: 'error',
+        });
       }
     } finally {
       setIsExtracting(false);
@@ -622,7 +592,7 @@ export default function NewApplicationPage() {
             </div>
             
             <div className="w-full">
-              {limitExhausted ? (
+              {limitExhausted && !retryRun ? (
                 <Alert className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <div>
                     You&apos;ve used all 5 of your free AI credits! To continue extracting data and matching resumes, please add your own API key.
@@ -640,7 +610,7 @@ export default function NewApplicationPage() {
                     disabled={isExtracting || isMatching || !jobDescription.trim()}
                     className="w-full px-4"
                   >
-                    {isExtracting ? "Extracting with AI..." : "Extract Data"}
+                    {isExtracting ? "Extracting with AI..." : retryRun ? "Retry Same AI Run" : "Extract Data"}
                   </Button>
                   <div className="min-h-5 text-center lg:text-right">
                     {isMatching ? (
@@ -650,7 +620,7 @@ export default function NewApplicationPage() {
                     ) : (
                       !hasCustomKey && freeUses !== null && (
                         <span className="text-xs text-muted-ink text-center lg:text-right">
-                          {freeUses} of 5 free AI uses remaining
+                          {freeUses} of 5 free AI credits remaining. Each run uses one credit when it starts.
                         </span>
                       )
                     )}
