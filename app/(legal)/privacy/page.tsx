@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <p className="font-label text-xs uppercase tracking-widest text-muted-ink">LEGAL</p>
 
       <h1 className="font-display text-4xl sm:text-5xl font-normal leading-[1.1] mt-2 mb-3">Privacy Policy</h1>
-      <p className="font-label text-xs tracking-wider text-muted-ink mb-6">Last Updated: October 3, 2026</p>
+      <p className="font-label text-xs tracking-wider text-muted-ink mb-6">Last Updated: December 23, 2026</p>
 
       <div className="border border-field-border bg-card rounded-ledger p-4 mb-6">
         <p className="text-sm leading-normal text-ink">
@@ -59,7 +59,8 @@ export default function PrivacyPage() {
       <section className="border-t border-hairline py-7">
         <h2 className="font-display text-xl sm:text-2xl font-normal mb-2.5">5. Contact Us</h2>
         <p className="text-base leading-relaxed">
-          If you have any questions or concerns about this Privacy Policy or how your data is handled, please contact us.
+          If you have any questions or concerns about this Privacy Policy or how your data is handled, please contact us at{" "}
+          <a href="mailto:uppend.support@gmail.com" className="link-ink">uppend.support@gmail.com</a>.
         </p>
       </section>
     </div>

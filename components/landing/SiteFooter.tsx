@@ -96,10 +96,10 @@ export function SiteFooter() {
               </li>
               <li>
                 <a
-                  href="mailto:marcusoliver.dev@gmail.com"
+                  href="mailto:uppend.support@gmail.com"
                   className="group w-full min-h-[44px] flex items-center gap-1.5 py-2 px-2 -mx-2 rounded-sm active:bg-[var(--landing-row-hover)] text-[var(--landing-ink)] hover:text-[var(--landing-muted)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--landing-accent)] sm:w-auto sm:inline-flex sm:p-0 sm:m-0 sm:active:bg-transparent"
                 >
-                  <span>marcusoliver.dev@gmail.com</span>
+                  <span>uppend.support@gmail.com</span>
                   <ArrowUpRight
                     className="w-3.5 h-3.5 shrink-0 opacity-100 translate-x-0 translate-y-0 sm:opacity-0 sm:-translate-x-1 sm:translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-150 motion-reduce:transition-none"
                     aria-hidden="true"
@@ -128,10 +128,10 @@ export function SiteFooter() {
               </a>{" "}
               or{" "}
               <a
-                href="mailto:marcusoliver.dev@gmail.com?subject=Uppend%20feedback"
+                href="mailto:uppend.support@gmail.com?subject=Uppend%20feedback"
                 className="text-[var(--landing-ink)] underline underline-offset-4 hover:opacity-80 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--landing-accent)]"
               >
-                email me
+                email support
               </a>
               .
             </p>
