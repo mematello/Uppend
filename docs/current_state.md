@@ -5,6 +5,10 @@
 *Last updated: 2026-12-23*
 
 ## 1. Confirmed working / shipped (Main branch)
+- **Settings model autosave (`#7`)**. Implementation `506d0eebbadf39b4da73b18ee5e10f1ed2b2a927`, merged and pushed as `9e45eb36a8c3fd5591dd13238590315053f003fe`. Settings keeps the displayed selection until the browser update returns exactly one profile row. A page-local guard serializes model, provider, and key mutations through the associated model-list refreshes. Failed initial loads and refreshes clear the choices and show inline feedback. No schema change.
+  - **VERIFIED**. The merged tree matched the reviewed branch. Vitest passed 28 files and 359 tests. TypeScript, production build, diff, and LF checks passed. Targeted ESLint exited successfully with the existing unused-variable warning. The temporary synthetic Playwright fixture verified save failures, overlapping interactions, and recovery from model-list refresh failures. GitHub's Vercel deployment record `8779403211` reports success for the merge.
+  - **Owner-confirmed**. Production smoke testing passed.
+  - **UNVERIFIED**. Itemized production smoke results, independent production-alias mapping, successful live provider key validation during browser regression testing, and cross-tab ordering.
 - **Free AI quota hardening (`#68`)**. Implementation `552abaf`, merged and pushed as `46e2bbd14ad6791522897307cf1e355566fb211d`. Five lifetime credits cover extraction runs, each with optional parallel resume matching. Shared calls require an atomic debit before provider execution. Repeating an admitted request ID uses no additional credit. BYOK stays isolated and standalone matching returns HTTP 410.
   - **VERIFIED**. The post-merge suite passed with 28 files and 359 tests, and TypeScript, targeted ESLint, build, diff and LF checks passed. GitHub's production-target Vercel deployment record `8778254224` ties the deployment to `46e2bbd14ad6791522897307cf1e355566fb211d`. Anonymous root requests to the two preceding generated deployment URLs redirected to Vercel sign-in.
   - **Owner-confirmed**. The owner applied `20261223000000_ai_run_admission.sql` and verified hosted balances, constraints, grants and RPC permissions. Local browser smoke passed, and production smoke passed after the temporary firewall denial was lifted. The Vercel inspection JSON showed `READY`, target `production` and `/api/extract` with `timeout: 300` seconds, runtime `nodejs24.x`, region `hnd1` and memory `2048 MB`. GitHub supplied the separate commit evidence.
@@ -94,7 +98,6 @@
 - **Onboarding backdrop is ruled-paper by decision**: Requirement for "real dashboard behind onboarding" was dropped; final implementation uses a faint 32px ruled grid on `--paper` (`var(--hairline-subtle)`).
 - **Onboarding `catch (e)` unused variable warning**: In `app/(protected)/onboarding/page.tsx:22:14`, pre-existing warning `'e' is defined but never used` in `setDetectedTz` try/catch block remains (net-zero vs main).
 - **Owner terminal for gates is Windows PowerShell**: Node_modules and verification scripts are Windows-installed; running from WSL bash causes false positive dead-class errors and most likely a file-mode or line-ending difference (cause not investigated).
-- **`handleModelChange` ignores Supabase error**: In `SettingsClient.tsx`, `handleModelChange` catches Supabase profile update errors silently without notifying the user or rolling back state (pre-existing behavior).
 - **Daily goal `onChange` snap to 1**: In `SettingsClient.tsx`, daily goal input uses `parseInt(e.target.value) || 1` so clearing the field snaps immediately to 1 (pre-existing behavior).
 - **Unenforced dropzone accept filter on client**: In `ResumeUploader.tsx`, the drag-and-drop zone does not filter dropped files by extension/MIME on the client; invalid files are rejected downstream by `/api/resumes` server validation.
 - **Pre-existing ESLint unused variable warnings**: Three pre-existing warnings remain in modified settings components: unused `router` in `ResumeUploader.tsx:23` and `ClearLocalDataButton.tsx:10`, and unused `e` parameter in `SettingsClient.tsx:210`.
@@ -153,6 +156,7 @@
 
 ## 4. Future plans (not yet scoped)
 
+- **`#7` follow-up candidates**. Review the separate `/new` model handler, which still discards the Supabase preference update result. Consider adding permanent Settings browser regression coverage using the existing Playwright dependency and a synthetic loopback backend. The release fixture remains temporary.
 - **JD URL-fetching**: Large feature to fetch job descriptions directly from posting URLs (touches Protected AI Routes).
 - **Non-tech job seeker generalization**: Broaden platform scope for non-tech job seekers (touches `applications.tech_stack` schema and AI prompts).
 - **Application sharing**: Share application details or postings with other users.
