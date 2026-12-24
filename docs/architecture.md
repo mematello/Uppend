@@ -3,10 +3,13 @@
 ## High-level structure
 ```text
 app/
+  page.tsx              → Public homepage, canonical, social metadata, and creator JSON-LD
+  robots.ts             → Public crawler rules and sitemap URL
+  sitemap.ts            → Homepage-only XML sitemap
   error.tsx             → Root client error boundary (logs error, optional digest, no error.message)
   not-found.tsx         → Root 404 page (middleware redirects unauthenticated unknown URLs to /login)
   (auth)/               → Login, signup, and shared auth layout
-  (protected)/          → Authenticated dashboard, new application flow, application detail (/applications/[id]), archives (/archives, /archives/[id]), settings, onboarding, and migrate
+  (protected)/          → Workspace routes with authenticated and Local Mode flows as applicable
   (legal)/              → Static legal pages (Terms & Conditions, Privacy Policy) under a shared ledger shell layout (landing-pattern header with ThemeToggle, icon-only back control, minimal legal footer)
   api/
     extract/            → AI job-description extraction endpoint
@@ -35,6 +38,7 @@ components/
   ArchiveInsights.tsx   → Presentational single-Panel insights view (outcomes, sources, monthly activity, tech stack, details) for /archives/[id]
 lib/
   fonts.ts              → Display (Fraunces) and label (JetBrains Mono) Google Fonts loader with CSS variables
+  site-url.ts           → Stable public production origin and homepage URL
   constants.ts          → Application constants and source resolution (resolveExtractedSource)
   utils/
     archive.ts          → Pure client-safe archive limits, name normalization, snapshot builder, selection, and formatting helpers (Zod-free)
@@ -118,6 +122,15 @@ scripts/
   - `SettingsClient.tsx` (`getLocalDataCounts`) and `ClearLocalDataButton.tsx` account for both local applications and local archives.
 - **Archive Detail Insights & Filtering (`#73`)**:
   - Client-only enhancement on `/archives/[id]` with no schema, API, or data-source changes; `lib/utils/archive-insights.ts` stays pure (no `zod` or `react`), `ArchiveSummary.tsx` and `ArchiveInsights.tsx` are presentational, and `ArchiveDetailClient.tsx` manages local search, status filter, sort, and `Applications`/`Insights` tab state.
+
+## Public metadata and crawler endpoints
+
+- **Origin and inheritance.** `lib/site-url.ts` provides `https://mkro-uppend.vercel.app`. The root layout uses it for `metadataBase` and retains the neutral site title and existing icons. Only `app/page.tsx` declares the homepage canonical, product title and description, Open Graph and X metadata, and JSON-LD. The origin is independent of request headers and generated deployment URLs.
+- **Social card and structured data.** The homepage uses `/images/uppend-social-v1.png`, a public 1200 × 630 PNG of 64,792 bytes, with explicit Open Graph MIME type and dimensions, shared alt text, and an X large-image card. The static `WebSite` object identifies Marcus Oliver as its `Person` creator with GitHub and portfolio identity links. The JSON-LD serializer escapes `<`. These metadata fields draw only from fixed public values.
+- **Crawl and index policy.** `app/robots.ts` allows crawling and advertises the absolute sitemap URL. `app/sitemap.ts` lists the canonical homepage only and omits modification timestamps. Auth, workspace, and draft legal layouts emit `noindex, follow`. This includes the guest workspace shells used by Local Mode. Privacy and Terms remain accessible pending `#9`. Keep the utility pages crawlable so their indexing directives can be read.
+- **Middleware and security.** Exact `GET` and `HEAD` requests to `/robots.txt` and `/sitemap.xml` pass through before Supabase client creation. Near misses, other methods, and application routes continue through the existing rules. Auth, user scoping, RLS, storage, IndexedDB, AI quota admission, and deployment protection remain the access boundaries. Keep tenant data, session state, resumes, and AI output out of public metadata, structured data, images, and sitemap URLs.
+- **Search Console setup.** Use the HTTPS URL-prefix property for the production origin. The homepage adds the verification tag when `VERCEL_ENV` is `production` and `GOOGLE_SITE_VERIFICATION` has a nonempty value. Provision the value through Vercel Production and redeploy so the prerendered head contains the tag. Check tag presence without logging the value, verify property ownership, submit `/sitemap.xml`, and inspect the canonical homepage. Monitor results in Search Console after submission.
+- **Verification and rollback.** Run the [synthetic SEO HTTP regression](../tests/seo-http.md) with the standard build and test gates, then check anonymous production HTML, image responses, crawler endpoints, and redirects after an approved release. If a regression requires rollback, prepare a scoped fix on top of the hardened release. Keep both retired dashboard files and their old references removed. For a social regression, retain the approved static PNG or remove the affected social tags. For a crawler routing regression, remove the affected document endpoint and exact middleware exception together. Review the diff for preserved auth, Local Mode, deployment protection, and `#68` quota safeguards before redeploying. If the verification tag changes, coordinate Search Console re-verification with the owner. No database or history rewrite is required.
 
 ## AI run deployment and rollback
 
